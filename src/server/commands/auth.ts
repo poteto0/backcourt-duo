@@ -2,6 +2,7 @@
 import { createInterface } from 'node:readline/promises';
 import { findClaudeBinary, resolveAgentAuth, resolveAuthMode } from '../auth/agent.js';
 import { findOpencodeBinary, resolveOpencodeAuth } from '../agent/opencode.js';
+import { findPiBinary, resolvePiAuth } from '../agent/pi.js';
 import type { AgentBackend } from '../../shared/types.js';
 import { resolveGitHubAuth } from '../auth/github.js';
 import { CommandNotFoundError, runInteractive, which } from '../exec.js';
@@ -20,6 +21,8 @@ export interface AuthOptions {
   console: boolean;
   yes: boolean;
   showAccount: boolean;
+  /** `auth login|logout <provider>` for pi (pi signs in per provider). */
+  provider?: string | undefined;
 }
 
 async function githubHost(cwd: string): Promise<string> {
@@ -40,7 +43,11 @@ function backendFor(opts: AuthOptions): AgentBackend {
 export async function authStatus(opts: AuthOptions): Promise<number> {
   const backend = backendFor(opts);
   const [agent, gh] = await Promise.all([
-    backend === 'opencode' ? resolveOpencodeAuth().then((r) => r.auth) : resolveAgentAuth(resolveAuthMode(opts.auth), opts.showAccount ? 'show' : undefined).then((r) => r.summary),
+    backend === 'opencode'
+      ? resolveOpencodeAuth().then((r) => r.auth)
+      : backend === 'pi'
+        ? resolvePiAuth().then((r) => r.auth)
+        : resolveAgentAuth(resolveAuthMode(opts.auth), opts.showAccount ? 'show' : undefined).then((r) => r.summary),
     githubHost(opts.cwd).then((h) => resolveGitHubAuth(h)),
   ]);
   const a = agent;
@@ -49,7 +56,7 @@ export async function authStatus(opts: AuthOptions): Promise<number> {
     console.log(JSON.stringify({ backend, agent: a, github: g }, null, 2));
   } else {
     const mark = (ok: boolean) => (ok ? style.green('✔') : style.red('✖'));
-    console.log(style.bold(backend === 'opencode' ? 'Agent (OpenCode)' : 'Agent (Claude)'));
+    console.log(style.bold(backend === 'opencode' ? 'Agent (OpenCode)' : backend === 'pi' ? 'Agent (pi)' : 'Agent (Claude)'));
     console.log(`  mode:    ${a.mode}`);
     console.log(`  status:  ${mark(a.ready)} ${a.ready ? `ready${a.method ? ` (${a.method}${a.subscription ? `, ${a.subscription}` : ''})` : ''}${a.account ? `  ${a.account}` : ''}` : 'not ready'}`);
     if (a.binary) console.log(`  binary:  ${a.binary}`);
@@ -74,6 +81,7 @@ export async function authLogin(opts: AuthOptions): Promise<number> {
     return runInteractive('gh', ['auth', 'login'], { cwd: opts.cwd });
   }
   if (backendFor(opts) === 'opencode') return opencodeAuth(opts.cwd, 'login');
+  if (backendFor(opts) === 'pi') return piAuth(opts.cwd, 'login', opts.provider);
   const binary = await findClaudeBinary();
   if (!binary) {
     console.error('Claude Code is not installed. Install it with `npm i -g @anthropic-ai/claude-code`, then run this again.');
@@ -104,6 +112,16 @@ export async function authLogout(opts: AuthOptions): Promise<number> {
     }
     return opencodeAuth(opts.cwd, 'logout');
   }
+  if (backendFor(opts) === 'pi') {
+    if (!opts.provider) return piAuth(opts.cwd, 'logout', undefined);
+    if (!opts.yes) {
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      const answer = await rl.question(`This logs pi itself out of ${opts.provider} on this machine. Continue? [y/N] `);
+      rl.close();
+      if (!/^y(es)?$/i.test(answer.trim())) return 1;
+    }
+    return piAuth(opts.cwd, 'logout', opts.provider);
+  }
   const binary = await findClaudeBinary();
   if (!binary) {
     console.error('Claude Code is not installed.');
@@ -127,6 +145,28 @@ async function opencodeAuth(cwd: string, sub: 'login' | 'logout'): Promise<numbe
   }
   try {
     return await runInteractive(binary, ['auth', sub], { cwd });
+  } catch (err) {
+    if (err instanceof CommandNotFoundError) {
+      console.error(err.message);
+      return 1;
+    }
+    throw err;
+  }
+}
+
+/** Delegate `auth login|logout <provider>` to pi's own credential store (pi signs in per provider). */
+async function piAuth(cwd: string, sub: 'login' | 'logout', provider: string | undefined): Promise<number> {
+  if (!provider) {
+    console.error(`pi signs in per provider: backcourt-duo auth ${sub} --agent pi <provider> (e.g. anthropic, openai). See \`pi auth --help\`.`);
+    return 64;
+  }
+  const binary = await findPiBinary();
+  if (!binary) {
+    console.error('pi is not installed. Install it (https://pi.dev) or set BACKCOURT_DUO_PI_PATH.');
+    return 1;
+  }
+  try {
+    return await runInteractive(binary, ['auth', sub, provider], { cwd });
   } catch (err) {
     if (err instanceof CommandNotFoundError) {
       console.error(err.message);

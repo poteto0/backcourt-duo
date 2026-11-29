@@ -159,14 +159,14 @@ export interface ReviewTarget {
 export type AgentAuthMode = 'claude-code' | 'api-key';
 /**
  * Which agent runtime drives the review. Claude (Claude Agent SDK) is the default;
- * OpenCode is driven through its CLI + an MCP connection back to this server.
+ * OpenCode and pi are driven through their CLIs + an MCP connection back to this server.
  */
-export type AgentBackend = 'claude' | 'opencode';
+export type AgentBackend = 'claude' | 'opencode' | 'pi';
 /** How the Claude account email is shown (`privacy.account`). */
 export type AccountDisplay = 'hide' | 'mask' | 'show';
 
 export interface AgentAuthSummary {
-  mode: AgentAuthMode | 'opencode';
+  mode: AgentAuthMode | 'opencode' | 'pi';
   ready: boolean;
   method?: string;
   account?: string;

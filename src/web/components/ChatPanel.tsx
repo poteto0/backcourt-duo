@@ -141,7 +141,7 @@ export function ChatPanel() {
         <Match when={status() === 'signed-out'}>
           <div class="signin">
             <Show
-              when={s().agent.backend === 'opencode'}
+              when={s().agent.backend === 'opencode' || s().agent.backend === 'pi'}
               fallback={
                 <>
                   <p>{s().agent.error ?? s().agent.auth?.hint ?? 'Sign in to Claude to start the agent.'}</p>
@@ -154,13 +154,22 @@ export function ChatPanel() {
                 </>
               }
             >
-              <p>{s().agent.error ?? s().agent.auth?.hint ?? 'OpenCode is not ready.'}</p>
+              <p>{s().agent.error ?? s().agent.auth?.hint ?? (s().agent.backend === 'pi' ? 'pi is not ready.' : 'OpenCode is not ready.')}</p>
               <button class="btn" onClick={() => void api.restart()}>
                 Restart agent
               </button>
-              <p class="muted small">
-                OpenCode uses its own credentials: run <code>opencode auth login</code> in a terminal, then restart. Switch back with <code>--agent claude</code>.
-              </p>
+              <Show
+                when={s().agent.backend === 'pi'}
+                fallback={
+                  <p class="muted small">
+                    OpenCode uses its own credentials: run <code>opencode auth login</code> in a terminal, then restart. Switch back with <code>--agent claude</code>.
+                  </p>
+                }
+              >
+                <p class="muted small">
+                  pi uses its own credentials: run <code>pi auth login &lt;provider&gt;</code> in a terminal, then restart. Switch back with <code>--agent claude</code>.
+                </p>
+              </Show>
             </Show>
           </div>
         </Match>

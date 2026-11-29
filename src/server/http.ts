@@ -25,7 +25,7 @@ export interface AppDeps {
   agent: AgentRuntime | null;
   github: ResolvedGitHubAuth | null;
   authMode: AgentAuthMode;
-  /** Which runtime is running the agent; the MCP endpoint is only opened for OpenCode (default claude). */
+  /** Which runtime is running the agent; the MCP endpoint is only opened for out-of-process backends (default claude). */
   agentBackend?: AgentBackend;
   webRoot: string;
   /** Persists settings changed from the UI (the user config); absent = not persisted (tests). */
@@ -89,9 +89,9 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ error: err.message }, 500);
   });
 
-  // --- MCP for backends that run out of process (OpenCode). Bearer token only: MCP clients send no Origin.
+  // --- MCP for backends that run out of process (OpenCode, pi). Bearer token only: MCP clients send no Origin.
   app.all(DUO_MCP_PATH, async (c) => {
-    if (deps.agentBackend !== 'opencode') return c.json({ error: 'not found' }, 404);
+    if (deps.agentBackend !== 'opencode' && deps.agentBackend !== 'pi') return c.json({ error: 'not found' }, 404);
     const bearer = c.req.header('authorization')?.replace(/^Bearer\s+/i, '');
     if (!session.matches(bearer)) return c.json({ error: 'unauthorized' }, 401);
     if (c.req.method !== 'POST') return c.text('method not allowed', 405);
@@ -145,9 +145,9 @@ export function createApp(deps: AppDeps): Hono {
     const { model } = await body(c, z.object({ model: z.string().min(1).max(200) }));
     if (!deps.agent?.running) return c.json({ error: 'the agent is not running' }, 409);
     await deps.agent.setModel(model);
-    // Saved for this backend only: a Claude alias would break OpenCode and vice versa (#50).
+    // Saved for this backend only: a Claude alias would break OpenCode / pi and vice versa (#50).
     const backend = deps.agentBackend ?? 'claude';
-    await persist({ agent: { models: backend === 'opencode' ? { opencode: model } : { claude: model } } });
+    await persist({ agent: { models: { [backend]: model } } });
     return c.json({ ok: true });
   });
   app.put('/api/agent/effort', async (c) => {
@@ -228,6 +228,7 @@ export function createApp(deps: AppDeps): Hono {
   // ------------------------------------------------------------ auth
   app.post('/api/auth/claude/login', async (c) => {
     if (deps.agentBackend === 'opencode') return c.json({ error: 'OpenCode uses its own credentials; run `opencode auth login`' }, 409);
+    if (deps.agentBackend === 'pi') return c.json({ error: 'pi uses its own credentials; run `pi auth login <provider>`' }, 409);
     if (deps.authMode !== 'claude-code') return c.json({ error: 'sign-in is only used in claude-code mode' }, 409);
     if (!deps.agent) return c.json({ error: 'agent disabled (--no-agent)' }, 409);
     try {

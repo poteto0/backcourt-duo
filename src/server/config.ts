@@ -22,8 +22,8 @@ const ConfigSchema = z.looseObject({
   agent: z
     .looseObject({
       backend: AgentBackendSchema.optional(),
-      /** One model per backend: a Claude alias means nothing to OpenCode and vice versa (#50). */
-      models: z.looseObject({ claude: z.string().min(1).optional(), opencode: z.string().min(1).optional() }).optional(),
+      /** One model per backend: a Claude alias means nothing to OpenCode / pi and vice versa (#50). */
+      models: z.looseObject({ claude: z.string().min(1).optional(), opencode: z.string().min(1).optional(), pi: z.string().min(1).optional() }).optional(),
       /** Legacy (before #50): one model shared by every backend. Read by `legacyModelFor`, moved into `models` on save. */
       model: z.string().min(1).optional(),
       effort: EffortSchema.optional(),
@@ -108,7 +108,10 @@ export function resolveModel(
   return cli || env['BACKCOURT_DUO_MODEL'] || agent?.models?.[backend] || (agent?.model && legacyModelFor(agent.model) === backend ? agent.model : undefined);
 }
 
-/** Which backend a legacy shared `agent.model` was saved for: OpenCode ids are `provider/model`, Claude ids and aliases have no slash. */
+/**
+ * Which backend a legacy shared `agent.model` was saved for: OpenCode ids are `provider/model`, Claude ids and aliases
+ * have no slash. pi came after #50, so it never had a legacy model.
+ */
 export function legacyModelFor(model: string): AgentBackend {
   return model.includes('/') ? 'opencode' : 'claude';
 }

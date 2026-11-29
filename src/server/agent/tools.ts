@@ -76,7 +76,7 @@ export function reviewContext(store: ReviewStore, { detail = 'lean', includeBodi
   }) as Record<string, unknown>;
 }
 
-/** `mcp__duo__focus` (Claude) or `duo_focus` (OpenCode) → `focus`; built-in tools pass through. */
+/** `mcp__duo__focus` (Claude, pi) or `duo_focus` (OpenCode) → `focus`; built-in tools pass through. */
 export const shortToolName = (name: string) => name.replace(`mcp__${DUO_SERVER}__`, '').replace(new RegExp(`^${DUO_SERVER}_`), '');
 
 export function duoToolDefinitions(store: ReviewStore, notify: (text: string) => void): DuoToolDefinition[] {

@@ -127,7 +127,7 @@ Claude と同じ規則・同じ `BACKCOURT_DUO_CONTEXT_RESET` のスイッチを
 
 ## MCP エンドポイント（`/mcp`）
 
-- `POST /mcp` の Streamable HTTP。**バックエンドが OpenCode のときだけ**有効（それ以外は 404）
+- `POST /mcp` の Streamable HTTP。**バックエンドが OpenCode か pi のときだけ**有効（Claude では 404。pi は specs/sessions/agent-pi.md）
 - 認証は `Authorization: Bearer <session token>` のみ（MCP クライアントは Origin を送らない）。
   不一致は 401、`POST` 以外は 405
 - リクエストごとに `McpServer` を作り、`duoToolDefinitions()` を登録する。ステートレス
