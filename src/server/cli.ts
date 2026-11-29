@@ -11,8 +11,9 @@ Usage
   backcourt-duo [start] [options]      start the review server (http://localhost:1200)
   backcourt-duo auth status [--json] [--show-account] [--agent <name>]
                                        show agent + GitHub auth
-  backcourt-duo auth login [--github] [--console] [--agent <name>]
-                                       sign in (default: the selected backend)
+  backcourt-duo auth login [--github] [--console] [--agent <name>] [<provider>]
+                                       sign in (default: the selected backend;
+                                       pi needs the provider, e.g. anthropic)
   backcourt-duo auth logout [--agent <name>] [--yes]
                                        log the selected backend out
   backcourt-duo doctor [--json]        preflight checks
@@ -26,8 +27,8 @@ Start options
   --port <n>           default 1200 (BACKCOURT_DUO_PORT)
   --host <addr>        loopback only (default 127.0.0.1)
   --auth <mode>        Claude auth: claude-code (default) | api-key
-                       (BACKCOURT_DUO_AUTH; ignored with --agent opencode)
-  --agent <name>       review agent runtime: claude (default) | opencode
+                       (BACKCOURT_DUO_AUTH; ignored with --agent opencode / pi)
+  --agent <name>       review agent runtime: claude (default) | opencode | pi
                        (BACKCOURT_DUO_AGENT, config agent.backend);
                        passing it once saves it as the new default
   --model <id>         agent model (BACKCOURT_DUO_MODEL, config agent.models.<agent>);
@@ -47,9 +48,10 @@ Start options
 Settings (~/.backcourt-duo/config.json)
   privacy.account      Claude account email: hide (default) | mask | show
                        (BACKCOURT_DUO_ACCOUNT)
-  agent.backend        review agent runtime: claude (default) | opencode
+  agent.backend        review agent runtime: claude (default) | opencode | pi
                        (--agent / BACKCOURT_DUO_AGENT win)
-  agent.models         default model per agent, e.g. { "claude": "sonnet", "opencode": "opencode/free" }
+  agent.models         default model per agent, e.g. { "claude": "sonnet", "opencode": "opencode/free",
+                       "pi": "anthropic/claude-sonnet-5-5" }
                        (--model / BACKCOURT_DUO_MODEL win)
   agent.effort         default reasoning effort, e.g. "high" (--effort / BACKCOURT_DUO_EFFORT win)
   language             "ja" (both) or { "conversation": "ja", "review": "en" };
@@ -109,7 +111,8 @@ function agentOption(raw: string | undefined): AgentBackend | undefined {
   if (raw === undefined) return undefined;
   if (raw === 'claude' || raw === 'claude-code') return 'claude';
   if (raw === 'opencode') return 'opencode';
-  throw new UsageError(`--agent must be claude or opencode`);
+  if (raw === 'pi') return 'pi';
+  throw new UsageError(`--agent must be claude, opencode or pi`);
 }
 
 class UsageError extends Error {}
@@ -132,7 +135,7 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   const cwd = resolve(v.cwd ?? process.cwd());
-  const [command = 'start', sub] = positionals;
+  const [command = 'start', sub, arg] = positionals;
 
   try {
     const port = intOption('port', v.port ?? process.env['BACKCOURT_DUO_PORT']) ?? 1200;
@@ -160,7 +163,7 @@ export async function main(argv: string[]): Promise<number> {
       }
       case 'auth': {
         const auth = await import('./commands/auth.js');
-        const opts = { cwd, json: v.json, auth: v.auth, agent: agentOption(v.agent), claude: v.claude, github: v.github, console: v.console, yes: v.yes, showAccount: v['show-account'] };
+        const opts = { cwd, json: v.json, auth: v.auth, agent: agentOption(v.agent), claude: v.claude, github: v.github, console: v.console, yes: v.yes, showAccount: v['show-account'], provider: arg };
         if (sub === undefined || sub === 'status') return await auth.authStatus(opts);
         if (sub === 'login') return await auth.authLogin(opts);
         if (sub === 'logout') return await auth.authLogout(opts);

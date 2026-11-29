@@ -13,6 +13,7 @@ import type { AgentBackend, EffortLevel } from '../../shared/types.js';
 import { describeLanguage } from '../../shared/language.js';
 import { AgentSession } from '../agent/session.js';
 import { OpencodeSession } from '../agent/opencode.js';
+import { PiSession } from '../agent/pi.js';
 import { DUO_MCP_PATH } from '../agent/mcp.js';
 import { createApp } from '../http.js';
 import { PACKAGE_ROOT, VERSION } from '../version.js';
@@ -51,6 +52,7 @@ export async function startCommand(opts: StartOptions): Promise<number> {
       .catch((err: Error) => console.log(style.yellow(`   could not save the agent backend: ${err.message}`)));
   }
   if (backend.value === 'opencode' && opts.auth !== undefined) console.log(style.yellow('   --auth is ignored with --agent opencode (OpenCode uses its own credentials)'));
+  if (backend.value === 'pi' && opts.auth !== undefined) console.log(style.yellow('   --auth is ignored with --agent pi (pi uses its own credentials)'));
 
   let ctx;
   try {
@@ -90,11 +92,14 @@ export async function startCommand(opts: StartOptions): Promise<number> {
   const effort = resolveEffort(opts.effort);
   for (const w of effort.warnings) console.log(style.yellow(`   ${w}`));
   const model = resolveModel(backend.value, opts.model);
+  const mcpUrl = `http://127.0.0.1:${opts.port}${DUO_MCP_PATH}`;
   const agent = !opts.agent
     ? null
     : backend.value === 'opencode'
-      ? new OpencodeSession(store, { model, mcpUrl: `http://127.0.0.1:${opts.port}${DUO_MCP_PATH}`, token: session.token })
-      : new AgentSession(store, { authMode, model, effort: effort.value });
+      ? new OpencodeSession(store, { model, mcpUrl, token: session.token })
+      : backend.value === 'pi'
+        ? new PiSession(store, { model, effort: effort.value, mcpUrl, token: session.token })
+        : new AgentSession(store, { authMode, model, effort: effort.value });
   if (!agent) store.setAgentStatus('disabled');
 
   const webRoot = join(PACKAGE_ROOT, 'dist', 'web');

@@ -30,7 +30,7 @@ src/server/               Node 側（CLI、HTTP、git、GitHub、エージェン
   git.ts / diff.ts        git の呼び出しと unified diff のパーサ
   github.ts               PR の検索とレビューの投稿
   store.ts                レビュー状態（唯一の正）とイベントバス
-  agent/                  Claude Agent SDK / OpenCode のセッション、MCP ツール、プロンプト
+  agent/                  Claude Agent SDK / OpenCode / pi のセッション、MCP ツール、プロンプト
   http.ts                 Hono アプリ（REST + SSE + 静的配信）
 src/web/                  SolidJS の UI（Vite でビルド）
 specs/commands/           CLI コマンドの仕様
@@ -44,7 +44,7 @@ specs/architecture.md     状態モデル、presence、プロトコル
 - Node.js 26（`nix develop` か direnv の `use flake` で入る。flake.nix を参照）。ESM のみ。engines は >=24
 - サーバー: Hono と `@hono/node-server`
 - エージェント: `@anthropic-ai/claude-agent-sdk`（デフォルト）、OpenCode は任意の `opencode` CLI をターンごとに起動し、
-  `@modelcontextprotocol/sdk` の `/mcp` 経由で duo ツールに接続する
+  pi は任意の `pi --mode rpc` を常駐させる。どちらも `@modelcontextprotocol/sdk` の `/mcp` 経由で duo ツールに接続する
 - Web: SolidJS と Vite（`vite-plugin-solid`）
 - サーバーは `tsc -p tsconfig.server.json` で `dist/server` に出力し、Web は `vite build` で `dist/web` に出力する
 
@@ -73,6 +73,7 @@ UI を開発するとき: `pnpm build:web --watch` を動かしたまま `node b
    クリックすると該当箇所へジャンプする。エージェントのシステムプロンプトにもこの書式を使うよう指示してある。
 4. **エージェントは読み取り専用**。Claude では組み込みツールを `Read` / `Grep` / `Glob` だけ許可し、書き込み系と Bash は拒否する。
    OpenCode でも edit / shell / web / subagent / skill を拒否し、読み取り系と duo のツールだけを使わせる。
+   pi では `--tools read,grep,find,ls,mcp__duo__*` に限り、bash / edit / write / codemode を `--exclude-tools` で外す。
    GitHub への投稿は人間の Submit 操作からしか起きない（エージェントは pending を溜めるところまで）。
 5. **ローカルサーバーは 127.0.0.1 にのみ bind し、セッショントークンを必須にする**（specs/sessions/local-server.md）。
 6. 認証情報（API キー、OAuth トークン、GitHub トークン）は、ログ・SSE・永続化ファイル・エージェントのコンテキストのどこにも出さない。
@@ -84,5 +85,6 @@ UI を開発するとき: `pnpm build:web --watch` を動かしたまま `node b
 
 - コマンド: `specs/commands/start.md`, `specs/commands/auth.md`, `specs/commands/doctor.md`
 - 認証・セッション: `specs/sessions/agent-claude-code.md`, `specs/sessions/agent-api-key.md`,
+  `specs/sessions/agent-opencode.md`, `specs/sessions/agent-pi.md`,
   `specs/sessions/github.md`, `specs/sessions/local-server.md`, `specs/sessions/agent-session.md`
 - 全体: `specs/architecture.md`

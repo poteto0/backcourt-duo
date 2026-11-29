@@ -34,6 +34,8 @@ test('resolveBackend: --agent > env > config agent.backend > claude; a bad env v
   const bogus = resolveBackend(undefined, { BACKCOURT_DUO_AGENT: 'gpt' }, cfg);
   assert.equal(bogus.value, 'opencode');
   assert.match(bogus.warnings[0] ?? '', /BACKCOURT_DUO_AGENT/);
+  assert.equal(resolveBackend(undefined, { BACKCOURT_DUO_AGENT: 'pi' }, cfg).value, 'pi');
+  assert.equal(resolveBackend(undefined, {}, { value: { agent: { backend: 'pi' as const } }, warnings: [] }).value, 'pi');
   const broken = resolveBackend(undefined, {}, { value: {}, warnings: ['ignoring config.json: bad json'] });
   assert.deepEqual(broken.warnings, ['ignoring config.json: bad json']);
 });
@@ -47,6 +49,8 @@ test('resolveModel: --model > env > config agent.models.<backend> > undefined', 
   assert.equal(resolveModel('claude', 'opus', { BACKCOURT_DUO_MODEL: 'sonnet' }, cfg), 'opus');
   const claudeOnly = { value: { agent: { models: { claude: 'haiku' } } }, warnings: [] };
   assert.equal(resolveModel('opencode', undefined, {}, claudeOnly), undefined);
+  assert.equal(resolveModel('pi', undefined, {}, claudeOnly), undefined);
+  assert.equal(resolveModel('pi', undefined, {}, { value: { agent: { models: { pi: 'anthropic/claude-haiku-5-5' } } }, warnings: [] }), 'anthropic/claude-haiku-5-5');
 });
 
 test('resolveModel: a legacy shared agent.model only applies to the backend it fits', () => {
@@ -56,6 +60,7 @@ test('resolveModel: a legacy shared agent.model only applies to the backend it f
   const slash = { value: { agent: { model: 'anthropic/claude-sonnet-4' } }, warnings: [] };
   assert.equal(resolveModel('claude', undefined, {}, slash), undefined);
   assert.equal(resolveModel('opencode', undefined, {}, slash), 'anthropic/claude-sonnet-4');
+  assert.equal(resolveModel('pi', undefined, {}, slash), undefined);
   const both = { value: { agent: { model: 'sonnet', models: { claude: 'opus' } } }, warnings: [] };
   assert.equal(resolveModel('claude', undefined, {}, both), 'opus');
 });

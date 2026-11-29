@@ -15,13 +15,14 @@ backcourt-duo [start] [options]
   --uncommitted         working tree の未コミット変更も diff に含める（その行へのコメントは投稿時に失敗しうる）
   --port <n>            デフォルトは 1200（環境変数 BACKCOURT_DUO_PORT でも指定可）
   --host <addr>         デフォルトは 127.0.0.1。ループバック以外のアドレスは拒否する
-  --agent <name>        レビューを担当するエージェント: claude（デフォルト）または opencode。
+  --agent <name>        レビューを担当するエージェント: claude（デフォルト）、opencode または pi。
                         指定すると次回以降のデフォルトとして ~/.backcourt-duo/config.json に保存する
-  --auth <mode>         Claude の認証。claude-code（デフォルト）または api-key（--agent opencode では無視）
+  --auth <mode>         Claude の認証。claude-code（デフォルト）または api-key（--agent opencode / pi では無視）
   --model <id>          エージェントのモデル（省略すると設定ファイルの agent.models.<backend>、それもなければ各バックエンドの既定）
-                        OpenCode では `provider/model` 形式（例: `opencode/claude-sonnet-4`）
+                        OpenCode と pi では `provider/model` 形式（例: `opencode/claude-sonnet-4`、`anthropic/claude-sonnet-5-5`）
   --effort <level>      エージェントの effort（思考の深さ）。low / medium / high / xhigh / max
-                        （省略すると設定ファイルの agent.effort、それもなければモデルの既定。OpenCode では使わない）
+                        （省略すると設定ファイルの agent.effort、それもなければモデルの既定。OpenCode では使わない。
+                        pi では thinking level として渡す）
   --lang <tag>          会話とレビューの両方の言語（BCP 47。下記「言語」参照）
   --chat-lang <tag>     エージェントと話す言語
   --review-lang <tag>   GitHub に投稿されるコメント・総評の言語
@@ -76,7 +77,8 @@ backcourt-duo [start] [options]
     "backend": "opencode",
     "models": {
       "claude": "sonnet",
-      "opencode": "opencode/claude-sonnet-4"
+      "opencode": "opencode/claude-sonnet-4",
+      "pi": "anthropic/claude-sonnet-5-5"
     },
     "effort": "high"
   },
@@ -101,16 +103,16 @@ backcourt-duo [start] [options]
   - 一時ファイルに書いてから rename する。書き込みは直列化する
   - 壊れた JSON（オブジェクトでないものも含む）のファイルは上書きせず、保存をやめる。保存に失敗しても切り替え自体はそのまま効いていて、チャットにシステムメッセージで知らせる
   - モデルはバックエンドごとに保存する（#50）。Claude のエイリアス（`sonnet`）は OpenCode では使えず、OpenCode の `provider/model` は Claude では使えないため、
-    UI で切り替えたモデルは実行中のバックエンドのキー（`agent.models.claude` / `agent.models.opencode`）にだけ書き、もう一方は変えない
+    UI で切り替えたモデルは実行中のバックエンドのキー（`agent.models.claude` / `agent.models.opencode` / `agent.models.pi`）にだけ書き、他は変えない
   - #50 より前の `agent.model`（全バックエンド共通）は、`/` を含めば OpenCode 用、含まなければ Claude 用とみなして読む。
     次にモデルを保存するとき、該当するバックエンドのキーが空ならそこへ移し、`agent.model` は消す
   - CLI オプション・環境変数・リポジトリ設定は書き換えない。それらで指定していると、次回の起動ではそちらが優先する
 
 | キー | 値 | 環境変数 | 説明 |
 |---|---|---|---|
-| `agent.backend` | `claude`（デフォルト） / `opencode` | `BACKCOURT_DUO_AGENT` | レビューを担当するエージェント（specs/sessions/agent-opencode.md）。`--agent` がさらに優先し、指定するとこのキーに保存される |
-| `agent.models.claude` / `agent.models.opencode` | モデル ID またはエイリアス（Claude は例: `sonnet`、OpenCode は `provider/model`）。省略時は各バックエンドの既定モデル | `BACKCOURT_DUO_MODEL`（どちらのバックエンドにも効く） | バックエンドごとの既定モデル。起動したバックエンドのキーだけを使う。`--model` がさらに優先する。起動後は UI で切り替えられる（specs/sessions/agent-session.md#モデルの切り替え） |
-| `agent.effort` | `low` / `medium` / `high` / `xhigh` / `max`。省略時はモデルの既定 | `BACKCOURT_DUO_EFFORT` | エージェントの既定 effort。`--effort` がさらに優先する。不正な環境変数の値は警告して無視する。起動後は UI で切り替えられる（specs/sessions/agent-session.md#effort-の切り替え）。OpenCode では使わない |
+| `agent.backend` | `claude`（デフォルト） / `opencode` / `pi` | `BACKCOURT_DUO_AGENT` | レビューを担当するエージェント（specs/sessions/agent-opencode.md、specs/sessions/agent-pi.md）。`--agent` がさらに優先し、指定するとこのキーに保存される |
+| `agent.models.claude` / `agent.models.opencode` / `agent.models.pi` | モデル ID またはエイリアス（Claude は例: `sonnet`、OpenCode と pi は `provider/model`）。省略時は各バックエンドの既定モデル | `BACKCOURT_DUO_MODEL`（どのバックエンドにも効く） | バックエンドごとの既定モデル。起動したバックエンドのキーだけを使う。`--model` がさらに優先する。起動後は UI で切り替えられる（specs/sessions/agent-session.md#モデルの切り替え） |
+| `agent.effort` | `low` / `medium` / `high` / `xhigh` / `max`。省略時はモデルの既定 | `BACKCOURT_DUO_EFFORT` | エージェントの既定 effort。`--effort` がさらに優先する。不正な環境変数の値は警告して無視する。起動後は UI で切り替えられる（specs/sessions/agent-session.md#effort-の切り替え）。OpenCode では使わない。pi では thinking level |
 | `privacy.account` | `hide`（デフォルト） / `mask` / `show` | `BACKCOURT_DUO_ACCOUNT` | Claude アカウントのメールアドレスの表示方法（specs/sessions/agent-claude-code.md#アカウントの表示） |
 | `language` | `"ja"`（両方）または `{ "conversation": "ja", "review": "en" }` | `BACKCOURT_DUO_LANG` ほか | 下記「言語」 |
 
@@ -154,9 +156,11 @@ backcourt-duo [start] [options]
 4. GitHub 認証を解決し、PR を検出する（失敗しても続行する）。`--pr` の場合は手順 2 より前に PR の取得と fetch を行う
 5. 言語を解決し（上記「言語」）、保存されている状態があれば読み込む（`--fresh` のときは読まない）
 6. ブラウザで `http://localhost:<port>/?token=<token>` を開き、URL をターミナルにも表示する
-7. エージェントのバックエンドを解決する（`--agent` > `BACKCOURT_DUO_AGENT` > `agent.backend` > `claude`。specs/sessions/agent-opencode.md）
+7. エージェントのバックエンドを解決する（`--agent` > `BACKCOURT_DUO_AGENT` > `agent.backend` > `claude`。specs/sessions/agent-opencode.md、specs/sessions/agent-pi.md）
    - Claude: 認証を解決する（specs/sessions/agent-*.md）。使える場合はセッションを開始し、キックオフメッセージ（preparing フェーズ）を送る。復元したセッションがある場合は resume し、キックオフは送らない
    - OpenCode: インストールとモデル一覧を確認し、`opencode run` をターンごとに起動する。モデル一覧が取れない場合は `agent.status = 'signed-out'` にして UI にサインインの案内を出す
+   - pi: `pi --mode rpc` を常駐させ、モデル（認証済みのプロバイダ）があればキックオフする。なければ `agent.status = 'signed-out'` にして
+     `pi auth login <provider>` を案内する。復元したセッションがある場合は `--session` で resume し、キックオフは送らない
    - claude-code モードでサインインしていない場合は `agent.status = 'signed-out'` にし、UI に「Sign in with Claude」ボタンを出す
 8. `SIGINT` / `SIGTERM` を受けたら状態を保存し、エージェントを close して終了する
 

@@ -1,5 +1,5 @@
 import type { ReviewStore } from '../store.js';
-import { commentRef, formatRef, type ChatMessage, type ReviewNote } from '../../shared/types.js';
+import { commentRef, formatRef, type AgentBackend, type ChatMessage, type ReviewNote } from '../../shared/types.js';
 import type { LanguageSetting, LanguageSettings } from '../../shared/language.js';
 import { clip, truncate } from '../../shared/text.js';
 
@@ -28,17 +28,21 @@ export function languageInstructions({ conversation, review }: LanguageSettings)
   return `## Language\n${lines.join('\n')}`;
 }
 
-export function reviewSystemPrompt(language: LanguageSettings, backend: 'claude' | 'opencode' = 'claude'): string {
+export function reviewSystemPrompt(language: LanguageSettings, backend: AgentBackend = 'claude'): string {
   return `${REVIEW_SYSTEM_PROMPT}\n\n${toolSection(backend)}\n\n${languageInstructions(language)}`;
 }
 
 /**
- * The same duo tools reach both runtimes under different names: `mcp__duo__focus` in Claude Code,
- * `duo_focus` in OpenCode (specs/sessions/agent-opencode.md).
+ * The same duo tools reach every runtime under different names: `mcp__duo__focus` in Claude Code and pi,
+ * `duo_focus` in OpenCode (specs/sessions/agent-opencode.md, specs/sessions/agent-pi.md).
  */
-function toolSection(backend: 'claude' | 'opencode'): string {
+function toolSection(backend: AgentBackend): string {
   const tools = backend === 'opencode' ? '`duo_get_review_context`, `duo_set_review_plan`, `duo_focus`, …' : '`mcp__duo__get_review_context`, `mcp__duo__set_review_plan`, `mcp__duo__focus`, …';
-  return `## Tools\n- The duo MCP tools are named ${tools} (the part after the last separator is the tool name used below).\n- The built-in read-only tools are \`read\`/\`Read\`, \`grep\`/\`Grep\` and \`glob\`/\`Glob\`.`;
+  const builtins =
+    backend === 'pi'
+      ? '- The built-in read-only tools are `read`, `grep`, `find` (files by glob) and `ls`. There is no shell and no file editing.'
+      : '- The built-in read-only tools are `read`/`Read`, `grep`/`Grep` and `glob`/`Glob`.';
+  return `## Tools\n- The duo MCP tools are named ${tools} (the part after the last separator is the tool name used below).\n${builtins}`;
 }
 
 const REVIEW_SYSTEM_PROMPT = `

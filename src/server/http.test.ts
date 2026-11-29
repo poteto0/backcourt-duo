@@ -87,13 +87,14 @@ test('a switched model is saved for the running backend only', async () => {
     [undefined, 'sonnet', { agent: { models: { claude: 'sonnet' } } }],
     ['claude', 'opus', { agent: { models: { claude: 'opus' } } }],
     ['opencode', 'opencode/free', { agent: { models: { opencode: 'opencode/free' } } }],
+    ['pi', 'anthropic/claude-sonnet-5-5', { agent: { models: { pi: 'anthropic/claude-sonnet-5-5' } } }],
   ] as const) {
     const saved: SettingsPatch[] = [];
     const ctx = setup(async (p) => void saved.push(p), { agent, ...(agentBackend ? { agentBackend } : {}) });
     assert.equal((await send(ctx, 'PUT', '/api/agent/model', { model })).status, 200);
     assert.deepEqual(saved, [patch]);
   }
-  assert.deepEqual(switched, ['sonnet', 'opus', 'opencode/free']);
+  assert.deepEqual(switched, ['sonnet', 'opus', 'opencode/free', 'anthropic/claude-sonnet-5-5']);
 });
 
 test('switching the effort validates the level and needs a running agent', async () => {
@@ -222,7 +223,7 @@ test('the human can add, edit, resolve and delete notes, and the agent hears abo
   assert.deepEqual(store.drainActivity(), [`added note ${id}: "X is intentional"`, `resolved note ${id}`, `deleted note ${id}: "X is intentional"`]);
 });
 
-test('the MCP endpoint is only open to OpenCode and requires the session token', async () => {
+test('the MCP endpoint is only open to OpenCode / pi and requires the session token', async () => {
   const target = { base: 'origin/main', baseSha: 'b', head: 'HEAD', headSha: 'h', mergeBaseSha: 'm', uncommitted: false, branch: 'feat', repoRoot: '/r', repoName: 'r' };
   const store = new ReviewStore(target, parseUnifiedDiff(DIFF), null);
   const session = new LocalSession(1200);
@@ -247,4 +248,7 @@ test('the MCP endpoint is only open to OpenCode and requires the session token',
   const names = (((await list.json()) as { result?: { tools?: Array<{ name: string }> } }).result?.tools ?? []).map((t) => t.name);
   assert.ok(names.includes('get_review_context'));
   assert.ok(names.includes('add_pending_comment'));
+
+  const pi = createApp({ store, session, agent: null, github: null, authMode: 'claude-code', agentBackend: 'pi', webRoot: '/x' });
+  assert.equal((await pi.request('/mcp', { method: 'POST', headers, body: JSON.stringify(init) })).status, 200);
 });

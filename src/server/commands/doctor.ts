@@ -3,6 +3,7 @@ import { createServer } from 'node:net';
 import { loadRepoContext, type RepoContext } from './context.js';
 import { resolveAgentAuth, resolveAuthMode } from '../auth/agent.js';
 import { resolveOpencodeAuth } from '../agent/opencode.js';
+import { resolvePiAuth } from '../agent/pi.js';
 import { loadLanguage, resolveBackend, type LanguageFlags } from '../config.js';
 import { describeLanguage } from '../../shared/language.js';
 import { style } from '../term.js';
@@ -72,6 +73,14 @@ async function agentChecks(authFlag: string | undefined, backendFlag: DoctorOpti
       return [
         { name: 'agent', level: 'ok', message: 'backend opencode' },
         { name: 'agent-auth', level: auth.ready ? 'ok' : 'fail', message: auth.ready ? `opencode: ${auth.binary ?? 'ready'} (${models.length} models)` : `opencode: ${auth.hint ?? 'not ready'}` },
+        ...backend.warnings.map((w): Check => ({ name: 'agent', level: 'warn', message: w })),
+      ];
+    }
+    if (backend.value === 'pi') {
+      const { auth, models } = await resolvePiAuth();
+      return [
+        { name: 'agent', level: 'ok', message: 'backend pi' },
+        { name: 'agent-auth', level: auth.ready ? 'ok' : 'fail', message: auth.ready ? `pi: ${auth.binary ?? 'ready'} (${models.length} models)` : `pi: ${auth.hint ?? 'not ready'}` },
         ...backend.warnings.map((w): Check => ({ name: 'agent', level: 'warn', message: w })),
       ];
     }

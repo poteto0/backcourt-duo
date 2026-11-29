@@ -1,4 +1,4 @@
-// One-line chat summaries for tool calls, shared by the Claude and OpenCode backends.
+// One-line chat summaries for tool calls, shared by the Claude, OpenCode and pi backends.
 import type { ChatMessage, Ref } from '../../shared/types.js';
 import { formatRef } from '../../shared/types.js';
 import { truncate } from '../../shared/text.js';
@@ -30,13 +30,17 @@ export function describeTool(name: string, input: Record<string, unknown>, root:
     mark_file_reviewed: () => `✅ marked ${at} reviewed`,
     set_phase: () => `🏁 phase → ${str(input['phase']) ?? ''}`,
     recommend_review: () => `🧭 suggested ${str(input['event']) ?? 'a verdict'}`,
-    // Claude Code spells built-ins in TitleCase, OpenCode in lower case.
+    // Claude Code spells built-ins in TitleCase, OpenCode and pi in lower case.
     Read: () => `📖 Read ${(str(input['file_path']) ?? '').replace(`${root}/`, '')}`,
     read: () => `📖 Read ${(str(input['file_path']) ?? str(input['path']) ?? '').replace(`${root}/`, '')}`,
     Grep: () => `🔎 Grep ${JSON.stringify(str(input['pattern']) ?? '')}${path ? ` in ${path}` : ''}`,
     grep: () => `🔎 Grep ${JSON.stringify(str(input['pattern']) ?? '')}${path ? ` in ${path}` : ''}`,
     Glob: () => `🔎 Glob ${str(input['pattern']) ?? ''}`,
     glob: () => `🔎 Glob ${str(input['pattern']) ?? ''}`,
+    // pi: `find` globs for files, `ls` lists a directory (neither points at lines, so no chip).
+    find: () => `🔎 Find ${str(input['pattern']) ?? ''}${path ? ` in ${path}` : ''}`,
+    ls: () => `📂 ls ${path ?? '.'}`,
   };
-  return { summary: summaries[short]?.() ?? `🔧 ${short}`, ref: short === 'Grep' || short === 'grep' ? undefined : ref };
+  const noRef = short === 'Grep' || short === 'grep' || short === 'find' || short === 'ls';
+  return { summary: summaries[short]?.() ?? `🔧 ${short}`, ref: noRef ? undefined : ref };
 }

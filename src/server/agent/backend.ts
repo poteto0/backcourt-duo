@@ -2,7 +2,7 @@
 import type { ChatMessage, EffortLevel } from '../../shared/types.js';
 
 export interface AgentRuntime {
-  /** Accepting messages (the Claude query is open, or OpenCode is authenticated and started). */
+  /** Accepting messages (the Claude query is open, OpenCode is authenticated and started, or the pi process is up). */
   readonly running: boolean;
   start(): Promise<void>;
   stop(): Promise<void>;
