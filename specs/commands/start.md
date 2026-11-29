@@ -18,7 +18,7 @@ backcourt-duo [start] [options]
   --agent <name>        レビューを担当するエージェント: claude（デフォルト）または opencode。
                         指定すると次回以降のデフォルトとして ~/.backcourt-duo/config.json に保存する
   --auth <mode>         Claude の認証。claude-code（デフォルト）または api-key（--agent opencode では無視）
-  --model <id>          エージェントのモデル（省略すると設定ファイルの agent.model、それもなければ各バックエンドの既定）
+  --model <id>          エージェントのモデル（省略すると設定ファイルの agent.models.<backend>、それもなければ各バックエンドの既定）
                         OpenCode では `provider/model` 形式（例: `opencode/claude-sonnet-4`）
   --effort <level>      エージェントの effort（思考の深さ）。low / medium / high / xhigh / max
                         （省略すると設定ファイルの agent.effort、それもなければモデルの既定。OpenCode では使わない）
@@ -74,7 +74,10 @@ backcourt-duo [start] [options]
   },
   "agent": {
     "backend": "opencode",
-    "model": "sonnet",
+    "models": {
+      "claude": "sonnet",
+      "opencode": "opencode/claude-sonnet-4"
+    },
     "effort": "high"
   },
   "language": {
@@ -91,18 +94,22 @@ backcourt-duo [start] [options]
 - 読み込みは `src/server/config.ts`。zod でスキーマを検証し、壊れた JSON や不正な値のときはファイル全体を無視する。その旨は `AgentAuthSummary.warnings` に入り、`auth status`・`doctor`・チャットに表示される（環境変数の不正な値も同じ）
 - 知らないキーは無視する（ほかの機能の設定を足してもエラーにしない）
 - 認証情報は入れない（AGENTS.md の原則 6）
-- **UI で切り替えた設定はここに書き戻す**（`agent.model`、`agent.effort`、`language.conversation` / `language.review`）。次回の起動からもその値を使う。
+- **UI で切り替えた設定はここに書き戻す**（`agent.models.<backend>`、`agent.effort`、`language.conversation` / `language.review`）。次回の起動からもその値を使う。
   `--agent` でバックエンドを指定したときも `agent.backend` を書き戻す（#48。次回は `--agent` なしで同じバックエンドを使う）。
   - 書き込みは `saveUserConfig`（`src/server/config.ts`）が行う。ファイルを読み直して該当キーだけを書き換えるので、ほかのキーや知らないキーは残る。
     「既定に戻す」（effort の default、言語の auto）はキーを消す。`"language": "ja"` のような文字列は、片方だけ変えられるよう `{ conversation, review }` に展開してから書く
   - 一時ファイルに書いてから rename する。書き込みは直列化する
   - 壊れた JSON（オブジェクトでないものも含む）のファイルは上書きせず、保存をやめる。保存に失敗しても切り替え自体はそのまま効いていて、チャットにシステムメッセージで知らせる
+  - モデルはバックエンドごとに保存する（#50）。Claude のエイリアス（`sonnet`）は OpenCode では使えず、OpenCode の `provider/model` は Claude では使えないため、
+    UI で切り替えたモデルは実行中のバックエンドのキー（`agent.models.claude` / `agent.models.opencode`）にだけ書き、もう一方は変えない
+  - #50 より前の `agent.model`（全バックエンド共通）は、`/` を含めば OpenCode 用、含まなければ Claude 用とみなして読む。
+    次にモデルを保存するとき、該当するバックエンドのキーが空ならそこへ移し、`agent.model` は消す
   - CLI オプション・環境変数・リポジトリ設定は書き換えない。それらで指定していると、次回の起動ではそちらが優先する
 
 | キー | 値 | 環境変数 | 説明 |
 |---|---|---|---|
 | `agent.backend` | `claude`（デフォルト） / `opencode` | `BACKCOURT_DUO_AGENT` | レビューを担当するエージェント（specs/sessions/agent-opencode.md）。`--agent` がさらに優先し、指定するとこのキーに保存される |
-| `agent.model` | モデル ID またはエイリアス（例: `sonnet`）。省略時は Claude（または OpenCode）の既定モデル | `BACKCOURT_DUO_MODEL` | エージェントの既定モデル。`--model` がさらに優先する。起動後は UI で切り替えられる（specs/sessions/agent-session.md#モデルの切り替え） |
+| `agent.models.claude` / `agent.models.opencode` | モデル ID またはエイリアス（Claude は例: `sonnet`、OpenCode は `provider/model`）。省略時は各バックエンドの既定モデル | `BACKCOURT_DUO_MODEL`（どちらのバックエンドにも効く） | バックエンドごとの既定モデル。起動したバックエンドのキーだけを使う。`--model` がさらに優先する。起動後は UI で切り替えられる（specs/sessions/agent-session.md#モデルの切り替え） |
 | `agent.effort` | `low` / `medium` / `high` / `xhigh` / `max`。省略時はモデルの既定 | `BACKCOURT_DUO_EFFORT` | エージェントの既定 effort。`--effort` がさらに優先する。不正な環境変数の値は警告して無視する。起動後は UI で切り替えられる（specs/sessions/agent-session.md#effort-の切り替え）。OpenCode では使わない |
 | `privacy.account` | `hide`（デフォルト） / `mask` / `show` | `BACKCOURT_DUO_ACCOUNT` | Claude アカウントのメールアドレスの表示方法（specs/sessions/agent-claude-code.md#アカウントの表示） |
 | `language` | `"ja"`（両方）または `{ "conversation": "ja", "review": "en" }` | `BACKCOURT_DUO_LANG` ほか | 下記「言語」 |

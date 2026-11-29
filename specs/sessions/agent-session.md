@@ -100,7 +100,7 @@ The last exchanges before the reset, from the chat log. The human still sees the
   UI はこれがあればチャットのヘッダーにモデルのセレクトを出す
 - `PUT /api/agent/model { model }` で `query.setModel(model)` を呼び、`agent.model` を更新してチャットにシステムメッセージを出す。
   会話はそのまま続き、次のターンから新しいモデルが使われる。エージェントが動いていなければ 409
-- 切り替えたモデルは restart や再サインインのあとも使う。設定ファイルの `agent.model` にも保存するので、サーバーを再起動しても使う（`--model` / 環境変数で指定していればそちらが優先。specs/commands/start.md#設定ファイル）
+- 切り替えたモデルは restart や再サインインのあとも使う。設定ファイルの `agent.models.claude` にも保存するので、サーバーを再起動しても使う（`--model` / 環境変数で指定していればそちらが優先。specs/commands/start.md#設定ファイル）
 - init が報告するのは解決済みの ID（例: `claude-sonnet-…`）、切り替えで渡すのはエイリアスなので、サーバーは `agent.model` を
   `value` か `resolvedModel` が一致する選択肢の `value` にそろえてから store に入れる（一致しなければそのまま）。UI は `agent.model` をそのまま選択値に使う
 
@@ -160,7 +160,7 @@ The last exchanges before the reset, from the chat log. The human still sees the
 | `settingSources` | `[]` | ユーザーやプロジェクトの hooks・権限設定に振る舞いを左右されないようにする（認証には影響しない） |
 | `includePartialMessages` | `true` | |
 | `resume` | 保存してあるセッション ID（コンテキストのリセットで張り直すときは付けない） | 再起動しても会話を続けられるようにする |
-| `model` | `--model` > `BACKCOURT_DUO_MODEL` > 設定ファイルの `agent.model`（UI で切り替えるとここに保存される） | 指定がなければ Claude Code の既定モデル |
+| `model` | `--model` > `BACKCOURT_DUO_MODEL` > 設定ファイルの `agent.models.claude`（UI で切り替えるとここに保存される）> 旧形式の `agent.model`（`/` を含まないとき） | 指定がなければ Claude Code の既定モデル |
 | `effort` | `--effort` > `BACKCOURT_DUO_EFFORT` > 設定ファイルの `agent.effort`（UI で切り替えるとここに保存される） | 指定がなければモデルの既定 |
 | `env` | agent-claude-code.md / agent-api-key.md の規則で作った値 | |
 | `pathToClaudeCodeExecutable` | agent-claude-code.md の規則で選んだ値 | |

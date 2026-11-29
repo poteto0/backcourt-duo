@@ -145,7 +145,9 @@ export function createApp(deps: AppDeps): Hono {
     const { model } = await body(c, z.object({ model: z.string().min(1).max(200) }));
     if (!deps.agent?.running) return c.json({ error: 'the agent is not running' }, 409);
     await deps.agent.setModel(model);
-    await persist({ agent: { model } });
+    // Saved for this backend only: a Claude alias would break OpenCode and vice versa (#50).
+    const backend = deps.agentBackend ?? 'claude';
+    await persist({ agent: { models: backend === 'opencode' ? { opencode: model } : { claude: model } } });
     return c.json({ ok: true });
   });
   app.put('/api/agent/effort', async (c) => {

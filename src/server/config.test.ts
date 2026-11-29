@@ -38,12 +38,26 @@ test('resolveBackend: --agent > env > config agent.backend > claude; a bad env v
   assert.deepEqual(broken.warnings, ['ignoring config.json: bad json']);
 });
 
-test('resolveModel: --model > env > config agent.model > undefined', () => {
-  const cfg = { value: { agent: { model: 'haiku' } }, warnings: [] };
-  assert.equal(resolveModel(undefined, {}, { value: {}, warnings: [] }), undefined);
-  assert.equal(resolveModel(undefined, {}, cfg), 'haiku');
-  assert.equal(resolveModel(undefined, { BACKCOURT_DUO_MODEL: 'sonnet' }, cfg), 'sonnet');
-  assert.equal(resolveModel('opus', { BACKCOURT_DUO_MODEL: 'sonnet' }, cfg), 'opus');
+test('resolveModel: --model > env > config agent.models.<backend> > undefined', () => {
+  const cfg = { value: { agent: { models: { claude: 'haiku', opencode: 'opencode/free' } } }, warnings: [] };
+  assert.equal(resolveModel('claude', undefined, {}, { value: {}, warnings: [] }), undefined);
+  assert.equal(resolveModel('claude', undefined, {}, cfg), 'haiku');
+  assert.equal(resolveModel('opencode', undefined, {}, cfg), 'opencode/free');
+  assert.equal(resolveModel('claude', undefined, { BACKCOURT_DUO_MODEL: 'sonnet' }, cfg), 'sonnet');
+  assert.equal(resolveModel('claude', 'opus', { BACKCOURT_DUO_MODEL: 'sonnet' }, cfg), 'opus');
+  const claudeOnly = { value: { agent: { models: { claude: 'haiku' } } }, warnings: [] };
+  assert.equal(resolveModel('opencode', undefined, {}, claudeOnly), undefined);
+});
+
+test('resolveModel: a legacy shared agent.model only applies to the backend it fits', () => {
+  const alias = { value: { agent: { model: 'sonnet' } }, warnings: [] };
+  assert.equal(resolveModel('claude', undefined, {}, alias), 'sonnet');
+  assert.equal(resolveModel('opencode', undefined, {}, alias), undefined);
+  const slash = { value: { agent: { model: 'anthropic/claude-sonnet-4' } }, warnings: [] };
+  assert.equal(resolveModel('claude', undefined, {}, slash), undefined);
+  assert.equal(resolveModel('opencode', undefined, {}, slash), 'anthropic/claude-sonnet-4');
+  const both = { value: { agent: { model: 'sonnet', models: { claude: 'opus' } } }, warnings: [] };
+  assert.equal(resolveModel('claude', undefined, {}, both), 'opus');
 });
 
 test('resolveEffort: --effort > env > config agent.effort > undefined; a bad env value warns', () => {
@@ -96,22 +110,38 @@ test('resolveAgentAuth (claude-code) never puts the raw email in the summary unl
 test('saveUserConfig: creates the file, merges into existing keys, null removes, a string language is split', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'bcd-config-'));
   const path = join(dir, 'nested', 'config.json');
-  await saveUserConfig({ agent: { model: 'opus', effort: 'high' } }, path);
-  assert.deepEqual(loadConfig(path).value, { agent: { model: 'opus', effort: 'high' } });
+  await saveUserConfig({ agent: { models: { claude: 'opus' }, effort: 'high' } }, path);
+  assert.deepEqual(loadConfig(path).value, { agent: { models: { claude: 'opus' }, effort: 'high' } });
+  await saveUserConfig({ agent: { models: { opencode: 'opencode/free' } } }, path);
+  assert.deepEqual(loadConfig(path).value, { agent: { models: { claude: 'opus', opencode: 'opencode/free' }, effort: 'high' } });
 
-  await writeFile(path, JSON.stringify({ privacy: { account: 'mask' }, agent: { model: 'opus', effort: 'high', extra: 1 }, language: 'ja', other: true }));
+  await writeFile(path, JSON.stringify({ privacy: { account: 'mask' }, agent: { models: { claude: 'opus' }, effort: 'high', extra: 1 }, language: 'ja', other: true }));
   await Promise.all([saveUserConfig({ agent: { effort: null } }, path), saveUserConfig({ language: { review: 'en' } }, path)]);
   assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), {
     privacy: { account: 'mask' },
-    agent: { model: 'opus', extra: 1 },
+    agent: { models: { claude: 'opus' }, extra: 1 },
     language: { conversation: 'ja', review: 'en' },
     other: true,
   });
 });
 
+test('saveUserConfig: saving a model moves a legacy agent.model under the backend it fits', async () => {
+  const path = join(await mkdtemp(join(tmpdir(), 'bcd-config-')), 'config.json');
+  await writeFile(path, JSON.stringify({ agent: { model: 'sonnet', effort: 'high' } }));
+  await saveUserConfig({ agent: { effort: 'low' } }, path);
+  assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), { agent: { model: 'sonnet', effort: 'low' } });
+  await saveUserConfig({ agent: { models: { opencode: 'opencode/free' } } }, path);
+  assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), { agent: { effort: 'low', models: { claude: 'sonnet', opencode: 'opencode/free' } } });
+
+  // The explicit value wins over the legacy one for the same backend.
+  await writeFile(path, JSON.stringify({ agent: { model: 'anthropic/x' } }));
+  await saveUserConfig({ agent: { models: { opencode: 'opencode/free' } } }, path);
+  assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), { agent: { models: { opencode: 'opencode/free' } } });
+});
+
 test('saveUserConfig: leaves a broken file alone', async () => {
   const path = join(await mkdtemp(join(tmpdir(), 'bcd-config-')), 'config.json');
   await writeFile(path, '{ nope');
-  await assert.rejects(saveUserConfig({ agent: { model: 'opus' } }, path), /not saving/);
+  await assert.rejects(saveUserConfig({ agent: { models: { claude: 'opus' } } }, path), /not saving/);
   assert.equal(await readFile(path, 'utf8'), '{ nope');
 });

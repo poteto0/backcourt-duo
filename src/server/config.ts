@@ -19,7 +19,16 @@ const LanguageSchema = z.preprocess(
 /** Unknown keys are kept, so settings added by other features don't make the file invalid. */
 const ConfigSchema = z.looseObject({
   privacy: z.looseObject({ account: AccountDisplaySchema.optional() }).optional(),
-  agent: z.looseObject({ backend: AgentBackendSchema.optional(), model: z.string().min(1).optional(), effort: EffortSchema.optional() }).optional(),
+  agent: z
+    .looseObject({
+      backend: AgentBackendSchema.optional(),
+      /** One model per backend: a Claude alias means nothing to OpenCode and vice versa (#50). */
+      models: z.looseObject({ claude: z.string().min(1).optional(), opencode: z.string().min(1).optional() }).optional(),
+      /** Legacy (before #50): one model shared by every backend. Read by `legacyModelFor`, moved into `models` on save. */
+      model: z.string().min(1).optional(),
+      effort: EffortSchema.optional(),
+    })
+    .optional(),
   language: LanguageSchema.optional(),
 });
 type Config = z.infer<typeof ConfigSchema>;
@@ -85,9 +94,23 @@ export function resolveBackend(cli: AgentBackend | undefined, env: NodeJS.Proces
   return { value: cli ?? envEnum(env, 'BACKCOURT_DUO_AGENT', AgentBackendSchema, warnings) ?? config.value.agent?.backend ?? 'claude', warnings };
 }
 
-/** --model > BACKCOURT_DUO_MODEL > config `agent.model` > undefined (Claude Code's default). */
-export function resolveModel(cli: string | undefined, env: NodeJS.ProcessEnv = process.env, config: Loaded<Config> = userConfig()): string | undefined {
-  return cli || env['BACKCOURT_DUO_MODEL'] || config.value.agent?.model;
+/**
+ * --model > BACKCOURT_DUO_MODEL > config `agent.models.<backend>` > legacy `agent.model` (when it fits the backend)
+ * > undefined (the backend's default).
+ */
+export function resolveModel(
+  backend: AgentBackend,
+  cli: string | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+  config: Loaded<Config> = userConfig(),
+): string | undefined {
+  const agent = config.value.agent;
+  return cli || env['BACKCOURT_DUO_MODEL'] || agent?.models?.[backend] || (agent?.model && legacyModelFor(agent.model) === backend ? agent.model : undefined);
+}
+
+/** Which backend a legacy shared `agent.model` was saved for: OpenCode ids are `provider/model`, Claude ids and aliases have no slash. */
+export function legacyModelFor(model: string): AgentBackend {
+  return model.includes('/') ? 'opencode' : 'claude';
 }
 
 /** --effort (validated by the CLI) > BACKCOURT_DUO_EFFORT > config `agent.effort` > undefined (the model's default). */
@@ -141,7 +164,11 @@ export function loadLanguage(flags: LanguageFlags, repoRoot: string | null): Loa
 
 /** Settings the UI changes; `null` removes the key (back to the default). */
 export interface SettingsPatch {
-  agent?: { backend?: AgentBackend | null | undefined; model?: string | null | undefined; effort?: EffortLevel | null | undefined };
+  agent?: {
+    backend?: AgentBackend | null | undefined;
+    models?: { [K in AgentBackend]?: string | null | undefined };
+    effort?: EffortLevel | null | undefined;
+  };
   language?: { conversation?: string | null | undefined; review?: string | null | undefined };
 }
 
@@ -162,18 +189,30 @@ export function saveUserConfig(patch: SettingsPatch, path = USER_CONFIG_PATH): P
     if (!isObject(raw)) throw new Error(`not saving to ${path}: not a JSON object`);
     // `"language": "ja"` sets both; expand it so one side can change.
     if (typeof raw['language'] === 'string') raw['language'] = { conversation: raw['language'], review: raw['language'] };
-    for (const [section, values] of Object.entries(patch) as Array<[string, Record<string, string | null | undefined>]>) {
-      const target = isObject(raw[section]) ? raw[section] : (raw[section] = {});
-      for (const [key, value] of Object.entries(values)) {
-        if (value === null) delete target[key];
-        else if (value !== undefined) target[key] = value;
-      }
+    // A legacy shared `agent.model` moves under `agent.models` for the backend it fits, unless that one is already set.
+    const agent = raw['agent'];
+    if (patch.agent?.models && isObject(agent) && typeof agent['model'] === 'string') {
+      const models = isObject(agent['models']) ? agent['models'] : (agent['models'] = {});
+      models[legacyModelFor(agent['model'])] ??= agent['model'];
+      delete agent['model'];
     }
+    merge(raw, patch as Patch);
     await writeFileAtomic(path, `${JSON.stringify(raw, null, 2)}\n`);
     if (path === USER_CONFIG_PATH) cached = undefined;
   });
   saving = run.catch(() => undefined);
   return run;
+}
+
+type Patch = { [key: string]: string | null | undefined | Patch };
+
+/** Deep-merge `patch` into `target`: `null` deletes a key, `undefined` leaves it alone. */
+function merge(target: Record<string, unknown>, patch: Patch): void {
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) delete target[key];
+    else if (typeof value === 'object') merge(isObject(target[key]) ? target[key] : (target[key] = {}), value);
+    else if (value !== undefined) target[key] = value;
+  }
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {

@@ -30,7 +30,7 @@ Start options
   --agent <name>       review agent runtime: claude (default) | opencode
                        (BACKCOURT_DUO_AGENT, config agent.backend);
                        passing it once saves it as the new default
-  --model <id>         agent model (BACKCOURT_DUO_MODEL, config agent.model);
+  --model <id>         agent model (BACKCOURT_DUO_MODEL, config agent.models.<agent>);
                        switchable from the chat header
   --effort <level>     agent reasoning effort: low | medium | high | xhigh | max
                        (BACKCOURT_DUO_EFFORT, config agent.effort);
@@ -49,7 +49,8 @@ Settings (~/.backcourt-duo/config.json)
                        (BACKCOURT_DUO_ACCOUNT)
   agent.backend        review agent runtime: claude (default) | opencode
                        (--agent / BACKCOURT_DUO_AGENT win)
-  agent.model          default agent model, e.g. "sonnet" (--model / BACKCOURT_DUO_MODEL win)
+  agent.models         default model per agent, e.g. { "claude": "sonnet", "opencode": "opencode/free" }
+                       (--model / BACKCOURT_DUO_MODEL win)
   agent.effort         default reasoning effort, e.g. "high" (--effort / BACKCOURT_DUO_EFFORT win)
   language             "ja" (both) or { "conversation": "ja", "review": "en" };
                        <repo>/.backcourt-duo.json can pin language.review per repository

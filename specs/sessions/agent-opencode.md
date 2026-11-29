@@ -63,7 +63,8 @@ stopped（サーバー終了時）
 
 - `agent.models` は `opencode models --standalone` の結果（`value`、`displayName`、`description`）
 - `PUT /api/agent/model` は `agent.model` を更新してチャットにシステムメッセージを出す。次のターンから `-m` で渡す。
-  設定ファイルの `agent.model` にも保存する（`--model` / 環境変数が優先）
+  設定ファイルの `agent.models.opencode` にも保存する（`--model` / 環境変数が優先。Claude 用の `agent.models.claude` は変えない）。
+  起動時は `agent.models.opencode`、なければ旧形式の `agent.model`（`/` を含むときだけ）を使う
 - モデル未指定なら OpenCode の既定モデル。UI のセレクトはモデル一覧があれば出す
 
 ### 使用量
