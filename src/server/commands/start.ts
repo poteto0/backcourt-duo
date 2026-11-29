@@ -89,7 +89,7 @@ export async function startCommand(opts: StartOptions): Promise<number> {
   const session = new LocalSession(opts.port);
   const effort = resolveEffort(opts.effort);
   for (const w of effort.warnings) console.log(style.yellow(`   ${w}`));
-  const model = resolveModel(opts.model);
+  const model = resolveModel(backend.value, opts.model);
   const agent = !opts.agent
     ? null
     : backend.value === 'opencode'

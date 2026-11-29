@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createApp, type AppDeps } from './http.js';
 import type { SettingsPatch } from './config.js';
 import { LocalSession } from './auth/local.js';
+import type { AgentRuntime } from './agent/backend.js';
 import { ReviewStore } from './store.js';
 import { parseUnifiedDiff } from './diff.js';
 
@@ -15,11 +16,11 @@ const DIFF = `diff --git a/a.ts b/a.ts
 +TWO
 `;
 
-function setup(saveSettings?: AppDeps['saveSettings']) {
+function setup(saveSettings?: AppDeps['saveSettings'], extra: Partial<AppDeps> = {}) {
   const target = { base: 'origin/main', baseSha: 'b', head: 'HEAD', headSha: 'h', mergeBaseSha: 'm', uncommitted: false, branch: 'feat', repoRoot: '/r', repoName: 'r' };
   const store = new ReviewStore(target, parseUnifiedDiff(DIFF), null);
   const session = new LocalSession(1200);
-  const app = createApp({ store, session, agent: null, github: null, authMode: 'claude-code', webRoot: '/nonexistent', ...(saveSettings ? { saveSettings } : {}) });
+  const app = createApp({ store, session, agent: null, github: null, authMode: 'claude-code', webRoot: '/nonexistent', ...(saveSettings ? { saveSettings } : {}), ...extra });
   return { app, store, session };
 }
 
@@ -77,6 +78,22 @@ test('switching the model validates the body and needs a running agent', async (
   const put = (body: unknown) => send(setup(), 'PUT', '/api/agent/model', body);
   assert.equal((await put({ model: '' })).status, 400);
   assert.equal((await put({ model: 'sonnet' })).status, 409);
+});
+
+test('a switched model is saved for the running backend only', async () => {
+  const switched: string[] = [];
+  const agent = { running: true, setModel: async (m: string) => void switched.push(m) } as unknown as AgentRuntime;
+  for (const [agentBackend, model, patch] of [
+    [undefined, 'sonnet', { agent: { models: { claude: 'sonnet' } } }],
+    ['claude', 'opus', { agent: { models: { claude: 'opus' } } }],
+    ['opencode', 'opencode/free', { agent: { models: { opencode: 'opencode/free' } } }],
+  ] as const) {
+    const saved: SettingsPatch[] = [];
+    const ctx = setup(async (p) => void saved.push(p), { agent, ...(agentBackend ? { agentBackend } : {}) });
+    assert.equal((await send(ctx, 'PUT', '/api/agent/model', { model })).status, 200);
+    assert.deepEqual(saved, [patch]);
+  }
+  assert.deepEqual(switched, ['sonnet', 'opus', 'opencode/free']);
 });
 
 test('switching the effort validates the level and needs a running agent', async () => {
