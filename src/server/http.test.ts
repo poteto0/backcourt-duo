@@ -131,6 +131,18 @@ test('a failed settings save is reported in the chat, not as an error', async ()
   assert.match(ctx.store.chat.at(-1)?.text ?? '', /disk full/);
 });
 
+test('switching the review mode applies it, even without an agent, and saves it', async () => {
+  const saved: unknown[] = [];
+  const ctx = setup((p) => {
+    saved.push(p);
+    return Promise.resolve();
+  });
+  assert.equal((await send(ctx, 'PUT', '/api/review-mode', { mode: 'invalid' })).status, 400);
+  assert.equal((await send(ctx, 'PUT', '/api/review-mode', { mode: 'teacher' })).status, 200);
+  assert.equal(ctx.store.reviewMode, 'teacher');
+  assert.deepEqual(saved, [{ reviewMode: 'teacher' }]);
+});
+
 test('submit posts one review to the PR and clears pending', async () => {
   const { createServer } = await import('node:http');
   let received: { url?: string; body?: Record<string, unknown> } = {};

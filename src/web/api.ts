@@ -1,4 +1,4 @@
-import type { ChangeProposal, ChatEvent, ChatMessage, DiffFile, EffortLevel, HelloEvent, PendingComment, ReviewEvent, ReviewNote, ReviewState, ReviewStateSnapshot, Side } from '../shared/types';
+import type { ChangeProposal, ChatEvent, ChatMessage, DiffFile, EffortLevel, HelloEvent, PendingComment, ReviewEvent, ReviewMode, ReviewNote, ReviewState, ReviewStateSnapshot, Side } from '../shared/types';
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly details: string[] = []) {
@@ -36,6 +36,7 @@ export const api = {
   setModel: (model: string) => call<{ ok: true }>('PUT', '/api/agent/model', { model }),
   setEffort: (effort: EffortLevel | null) => call<{ ok: true }>('PUT', '/api/agent/effort', { effort }),
   setLanguage: (language: { conversation?: string | null; review?: string | null }) => call<{ ok: true }>('PUT', '/api/language', language),
+  setReviewMode: (mode: ReviewMode) => call<{ ok: true }>('PUT', '/api/review-mode', { mode }),
   restart: () => call<{ ok: true }>('POST', '/api/agent/restart'),
   presence: (c: { path: string; startLine?: number | undefined; endLine?: number | undefined; side?: Side | undefined } | null) => call<{ ok: true }>('PUT', '/api/presence', c),
   follow: (followAgent: boolean) => call<{ ok: true }>('PUT', '/api/follow', { followAgent }),

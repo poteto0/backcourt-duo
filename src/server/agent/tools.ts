@@ -63,6 +63,7 @@ export function reviewContext(store: ReviewStore, { detail = 'lean', includeBodi
     target: { base: target.base, head: target.head, branch: target.branch, mergeBase: target.mergeBaseSha.slice(0, 12), headSha: target.headSha.slice(0, 12) },
     pr: pr && { number: pr.number, title: pr.title, body: pr.body.slice(0, full ? FULL_PR_BODY : LEAN_PR_BODY), author: pr.author, baseRef: pr.baseRef, draft: pr.draft },
     phase: store.phase,
+    reviewMode: store.reviewMode,
     plan: plan && { summary: plan.summary, files: plan.files },
     files: store.files.map((f) => ({ path: f.path, oldPath: f.oldPath, status: f.status, additions: f.additions, deletions: f.deletions, binary: f.binary, skipped: skippedKind(f.path), reviewState: f.reviewState })),
     pending: store.pending.map(({ id, path, side, line, startLine, author, body }) => ({ id, path, side, line, startLine, author, body: bodies && body })),

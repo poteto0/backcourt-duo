@@ -1,7 +1,7 @@
 // Input schemas shared by the HTTP API (human) and the MCP tools (agent), so both validate the same shapes.
 import { z } from 'zod';
 import { canonicalLanguageTag, LANGUAGE_TAG_HINT } from '../shared/language.js';
-import { EFFORT_LEVELS, type AccountDisplay, type AgentBackend, type EffortLevel, type Phase, type Priority, type ReviewEvent, type ReviewState, type Side } from '../shared/types.js';
+import { EFFORT_LEVELS, REVIEW_MODES, type AccountDisplay, type AgentBackend, type EffortLevel, type Phase, type Priority, type ReviewEvent, type ReviewMode, type ReviewState, type Side } from '../shared/types.js';
 
 export const SideSchema = z.enum(['LEFT', 'RIGHT']) satisfies z.ZodType<Side>;
 export const ReviewStateSchema = z.enum(['unvisited', 'in-progress', 'reviewed']) satisfies z.ZodType<ReviewState>;
@@ -10,6 +10,7 @@ export const PrioritySchema = z.enum(['high', 'medium', 'low']) satisfies z.ZodT
 export const AccountDisplaySchema = z.enum(['hide', 'mask', 'show']) satisfies z.ZodType<AccountDisplay>;
 export const AgentBackendSchema = z.enum(['claude', 'opencode', 'pi']) satisfies z.ZodType<AgentBackend>;
 export const EffortSchema = z.enum(EFFORT_LEVELS) satisfies z.ZodType<EffortLevel>;
+export const ReviewModeSchema = z.enum(REVIEW_MODES) satisfies z.ZodType<ReviewMode>;
 /** A BCP 47 tag, canonicalised (`zh-hans` → `zh-Hans`). */
 export const LanguageTagSchema = z.string().transform((raw, ctx) => canonicalLanguageTag(raw) ?? (ctx.addIssue(`"${raw}" is ${LANGUAGE_TAG_HINT}`), z.NEVER));
 export const AgentPhaseSchema = z.enum(['walkthrough', 'wrapup']) satisfies z.ZodType<Phase>;

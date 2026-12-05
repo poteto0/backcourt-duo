@@ -5,9 +5,9 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { AccountDisplay, AgentBackend, EffortLevel } from '../shared/types.js';
+import type { AccountDisplay, AgentBackend, EffortLevel, ReviewMode } from '../shared/types.js';
 import { canonicalLanguageTag, LANGUAGE_TAG_HINT, languageSetting, languageSettings, type LanguageSetting, type LanguageSettings } from '../shared/language.js';
-import { AccountDisplaySchema, AgentBackendSchema, EffortSchema, LanguageTagSchema } from './schemas.js';
+import { AccountDisplaySchema, AgentBackendSchema, EffortSchema, LanguageTagSchema, ReviewModeSchema } from './schemas.js';
 import { writeFileAtomic } from './fs.js';
 
 /** A plain string sets both. */
@@ -30,6 +30,7 @@ const ConfigSchema = z.looseObject({
     })
     .optional(),
   language: LanguageSchema.optional(),
+  reviewMode: ReviewModeSchema.optional(),
 });
 type Config = z.infer<typeof ConfigSchema>;
 
@@ -116,6 +117,12 @@ export function legacyModelFor(model: string): AgentBackend {
   return model.includes('/') ? 'opencode' : 'claude';
 }
 
+/** BACKCOURT_DUO_REVIEW_MODE > config `reviewMode` > 'copilot'. */
+export function resolveReviewMode(env: NodeJS.ProcessEnv = process.env, config: Loaded<Config> = userConfig()): Loaded<ReviewMode> {
+  const warnings: string[] = [];
+  return { value: envEnum(env, 'BACKCOURT_DUO_REVIEW_MODE', ReviewModeSchema, warnings) ?? config.value.reviewMode ?? 'copilot', warnings };
+}
+
 /** --effort (validated by the CLI) > BACKCOURT_DUO_EFFORT > config `agent.effort` > undefined (the model's default). */
 export function resolveEffort(cli: EffortLevel | undefined, env: NodeJS.ProcessEnv = process.env, config: Loaded<Config> = userConfig()): Loaded<EffortLevel | undefined> {
   const warnings: string[] = [];
@@ -173,6 +180,7 @@ export interface SettingsPatch {
     effort?: EffortLevel | null | undefined;
   };
   language?: { conversation?: string | null | undefined; review?: string | null | undefined };
+  reviewMode?: ReviewMode | null | undefined;
 }
 
 let saving: Promise<void> = Promise.resolve();

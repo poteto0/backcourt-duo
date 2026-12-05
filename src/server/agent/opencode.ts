@@ -447,7 +447,7 @@ export class OpencodeSession implements AgentRuntime {
   private async writeConfig(): Promise<string | null> {
     try {
       this.configDir ??= await mkdtemp(join(tmpdir(), 'backcourt-duo-opencode-'));
-      const config = opencodeConfig({ system: reviewSystemPrompt(this.store.language, 'opencode'), mcpUrl: this.opts.mcpUrl, token: this.opts.token });
+      const config = opencodeConfig({ system: reviewSystemPrompt(this.store.language, 'opencode', this.store.reviewMode), mcpUrl: this.opts.mcpUrl, token: this.opts.token });
       await writeFile(join(this.configDir, CONFIG_FILE), `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
       return this.configDir;
     } catch (err) {

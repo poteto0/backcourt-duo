@@ -14,7 +14,7 @@ import { GitHubError, submitReview } from './github.js';
 import { readNewFileLines } from './git.js';
 import type { ResolvedGitHubAuth } from './auth/github.js';
 import type { AgentAuthMode, AgentBackend, HelloEvent } from '../shared/types.js';
-import { CursorSchema, EffortSchema, LanguageTagSchema, NoteCreateSchema, NoteUpdateSchema, PendingCreateSchema, ReviewEventSchema, ReviewStateSchema } from './schemas.js';
+import { CursorSchema, EffortSchema, LanguageTagSchema, NoteCreateSchema, NoteUpdateSchema, PendingCreateSchema, ReviewEventSchema, ReviewModeSchema, ReviewStateSchema } from './schemas.js';
 import { VERSION } from './version.js';
 import type { SettingsPatch } from './config.js';
 import { DUO_MCP_PATH, handleDuoMcpRequest } from './agent/mcp.js';
@@ -162,6 +162,12 @@ export function createApp(deps: AppDeps): Hono {
     const patch = await body(c, z.object({ conversation: tag, review: tag }));
     store.setLanguage(patch);
     await persist({ language: patch });
+    return c.json({ ok: true });
+  });
+  app.put('/api/review-mode', async (c) => {
+    const { mode } = await body(c, z.object({ mode: ReviewModeSchema }));
+    store.setReviewMode(mode);
+    await persist({ reviewMode: mode });
     return c.json({ ok: true });
   });
   app.post('/api/agent/restart', async (c) => {

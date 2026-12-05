@@ -8,7 +8,7 @@ import { GitError } from '../git.js';
 import { ReviewStore } from '../store.js';
 import { LocalSession, isLoopbackHost } from '../auth/local.js';
 import { resolveAuthMode } from '../auth/agent.js';
-import { loadLanguage, resolveBackend, resolveEffort, resolveModel, saveUserConfig, type LanguageFlags } from '../config.js';
+import { loadLanguage, resolveBackend, resolveEffort, resolveModel, resolveReviewMode, saveUserConfig, type LanguageFlags } from '../config.js';
 import type { AgentBackend, EffortLevel } from '../../shared/types.js';
 import { describeLanguage } from '../../shared/language.js';
 import { AgentSession } from '../agent/session.js';
@@ -81,9 +81,11 @@ export async function startCommand(opts: StartOptions): Promise<number> {
 
   const statePath = ReviewStore.statePathFor(ctx.gitDir, target.branch, target.headSha);
   const language = loadLanguage(opts.language, ctx.root);
-  const store = new ReviewStore(target, diff, statePath, language.value);
-  for (const w of language.warnings) console.log(style.yellow(`   ${w}`));
+  const reviewMode = resolveReviewMode();
+  const store = new ReviewStore(target, diff, statePath, language.value, reviewMode.value);
+  for (const w of [...language.warnings, ...reviewMode.warnings]) console.log(style.yellow(`   ${w}`));
   console.log(`   ${style.dim('lang')}  ${describeLanguage(language.value)}`);
+  console.log(`   ${style.dim('mode')}  ${reviewMode.value}`);
   if (!opts.fresh && (await store.load())) console.log(`   ${style.dim('state')} restored from ${statePath}`);
   store.pr = ctx.pr;
   store.github = { auth: ctx.github?.summary ?? null, owner: ctx.remote?.owner ?? null, repo: ctx.remote?.repo ?? null };

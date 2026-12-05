@@ -246,6 +246,10 @@ export interface Submission {
 
 export type ReviewEvent = 'COMMENT' | 'APPROVE' | 'REQUEST_CHANGES';
 
+/** How the agent conducts the review: `copilot` focuses on risks/findings to save time; `teacher` explains changes carefully. */
+export const REVIEW_MODES = ['copilot', 'teacher'] as const;
+export type ReviewMode = (typeof REVIEW_MODES)[number];
+
 /** The agent's suggested verdict and summary; the Submit dialog opens with it (specs/sessions/github.md). */
 export interface ReviewRecommendation {
   event: ReviewEvent;
@@ -280,6 +284,8 @@ export interface ReviewStateSnapshot {
   recommendation: ReviewRecommendation | null;
   /** Chat and review (GitHub) languages; resolved at startup, switchable from the UI (specs/commands/start.md#言語). */
   language: LanguageSettings;
+  /** Review mode; resolved at startup, switchable from the UI (specs/commands/start.md#レビューモード). */
+  reviewMode: ReviewMode;
   warnings: Warning[];
 }
 

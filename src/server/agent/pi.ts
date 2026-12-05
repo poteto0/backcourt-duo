@@ -364,7 +364,7 @@ export class PiSession implements AgentRuntime {
     const promptFile = join(dir, PROMPT_FILE);
     const extensionFile = join(dir, EXTENSION_FILE);
     // Rewritten on every spawn: the prompt follows the current language, like a fresh Claude query().
-    await writeFile(promptFile, reviewSystemPrompt(this.store.language, 'pi'), { mode: 0o600 });
+    await writeFile(promptFile, reviewSystemPrompt(this.store.language, 'pi', this.store.reviewMode), { mode: 0o600 });
     await writeFile(extensionFile, piExtensionSource({ mcpUrl: this.opts.mcpUrl, token: this.opts.token }), { mode: 0o600 });
     const sessionDir = this.opts.sessionDir ?? PI_SESSION_DIR;
     await mkdir(sessionDir, { recursive: true, mode: 0o700 });

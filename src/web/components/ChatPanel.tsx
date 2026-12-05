@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, Show, Switch } from 'solid-js';
-import type { AgentUsage, ChatMessage, EffortLevel } from '../../shared/types';
+import type { AgentUsage, ChatMessage, EffortLevel, ReviewMode } from '../../shared/types';
 import { api, errorMessage } from '../api';
 import { renderMarkdown } from '../markdown';
 import { chat, composerInsert, hereRef, openFile, snap } from '../store';
@@ -101,6 +101,7 @@ export function ChatPanel() {
           <EffortPicker onError={setError} />
         </Show>
         <LanguagePicker onError={setError} />
+        <ReviewModePicker onError={setError} />
         <div class="spacer" />
         <span class={`status st-${status()}`}>
           <span class="pulse" />
@@ -362,6 +363,25 @@ function LanguagePicker(props: { onError: (message: string) => void }) {
         onError={props.onError}
       />
     </>
+  );
+}
+
+const REVIEW_MODE_OPTIONS: SelectOption[] = [
+  { value: 'copilot', label: '⚡ copilot', title: 'Focus on key risks and findings to shorten review time' },
+  { value: 'teacher', label: '🎓 teacher', title: 'Explain changes carefully to help understand the PR, while pointing out issues' },
+];
+
+/** Switches the review mode (PUT /api/review-mode); saved to the user config. */
+function ReviewModePicker(props: { onError: (message: string) => void }) {
+  const mode = () => snap()!.reviewMode;
+  return (
+    <HeaderSelect
+      title={'Review mode\nSaved to ~/.backcourt-duo/config.json'}
+      value={mode()}
+      options={REVIEW_MODE_OPTIONS}
+      apply={(v) => api.setReviewMode(v as ReviewMode)}
+      onError={props.onError}
+    />
   );
 }
 
