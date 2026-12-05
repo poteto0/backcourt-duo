@@ -156,7 +156,7 @@ export class AgentSession {
       // Anything not in allowedTools is denied without prompting (read-only review session).
       permissionMode: 'dontAsk',
       mcpServers: { [DUO_SERVER]: createDuoServer(tools) },
-      systemPrompt: { type: 'preset', preset: 'claude_code', append: reviewSystemPrompt(this.store.language) },
+      systemPrompt: { type: 'preset', preset: 'claude_code', append: reviewSystemPrompt(this.store.language, 'claude', this.store.reviewMode) },
       settingSources: [],
       includePartialMessages: true,
       env: auth.env,

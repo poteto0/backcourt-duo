@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handoffMessage, recentConversation } from './prompts.js';
+import { handoffMessage, recentConversation, reviewModeInstructions, reviewSystemPrompt } from './prompts.js';
 import { ReviewStore } from '../store.js';
 import { parseUnifiedDiff } from '../diff.js';
 
@@ -92,4 +92,17 @@ test('handoff keeps the newest open notes within its budget and counts the rest'
   assert.match(text, /<open_notes>\n\(\+9 older open notes: see get_review_context\)\n/);
   assert.ok(text.includes(notes.at(-1)!.id));
   assert.ok(!text.includes(`${notes[8]!.id} `));
+});
+
+test('reviewModeInstructions and reviewSystemPrompt reflect copilot and teacher modes (#58)', () => {
+  const copilot = reviewModeInstructions('copilot');
+  assert.match(copilot, /## Review Mode: copilot/);
+  assert.match(copilot, /shorten review time/);
+
+  const teacher = reviewModeInstructions('teacher');
+  assert.match(teacher, /## Review Mode: teacher/);
+  assert.match(teacher, /understand the PR/);
+
+  const prompt = reviewSystemPrompt({ conversation: null, review: null }, 'claude', 'teacher');
+  assert.match(prompt, /## Review Mode: teacher/);
 });

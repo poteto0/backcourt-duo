@@ -96,7 +96,7 @@ backcourt-duo [start] [options]
 - 読み込みは `src/server/config.ts`。zod でスキーマを検証し、壊れた JSON や不正な値のときはファイル全体を無視する。その旨は `AgentAuthSummary.warnings` に入り、`auth status`・`doctor`・チャットに表示される（環境変数の不正な値も同じ）
 - 知らないキーは無視する（ほかの機能の設定を足してもエラーにしない）
 - 認証情報は入れない（AGENTS.md の原則 6）
-- **UI で切り替えた設定はここに書き戻す**（`agent.models.<backend>`、`agent.effort`、`language.conversation` / `language.review`）。次回の起動からもその値を使う。
+- **UI で切り替えた設定はここに書き戻す**（`agent.models.<backend>`、`agent.effort`、`language.conversation` / `language.review`、`reviewMode`）。次回の起動からもその値を使う。
   `--agent` でバックエンドを指定したときも `agent.backend` を書き戻す（#48。次回は `--agent` なしで同じバックエンドを使う）。
   - 書き込みは `saveUserConfig`（`src/server/config.ts`）が行う。ファイルを読み直して該当キーだけを書き換えるので、ほかのキーや知らないキーは残る。
     「既定に戻す」（effort の default、言語の auto）はキーを消す。`"language": "ja"` のような文字列は、片方だけ変えられるよう `{ conversation, review }` に展開してから書く
@@ -115,6 +115,7 @@ backcourt-duo [start] [options]
 | `agent.effort` | `low` / `medium` / `high` / `xhigh` / `max`。省略時はモデルの既定 | `BACKCOURT_DUO_EFFORT` | エージェントの既定 effort。`--effort` がさらに優先する。不正な環境変数の値は警告して無視する。起動後は UI で切り替えられる（specs/sessions/agent-session.md#effort-の切り替え）。OpenCode では使わない。pi では thinking level |
 | `privacy.account` | `hide`（デフォルト） / `mask` / `show` | `BACKCOURT_DUO_ACCOUNT` | Claude アカウントのメールアドレスの表示方法（specs/sessions/agent-claude-code.md#アカウントの表示） |
 | `language` | `"ja"`（両方）または `{ "conversation": "ja", "review": "en" }` | `BACKCOURT_DUO_LANG` ほか | 下記「言語」 |
+| `reviewMode` | `copilot`（デフォルト） / `teacher` | `BACKCOURT_DUO_REVIEW_MODE` | 下記「レビューモード」 |
 
 優先順位は 環境変数 > 設定ファイル > デフォルト。
 
@@ -147,6 +148,18 @@ backcourt-duo [start] [options]
   あわせて store の `warnings` に `review-language`（「review の言語と違うように見えるコメントが N 件ある」と該当 ID）を入れる。
   チャットの警告欄・Submit ダイアログ・エージェント（`get_review_context`）に同じものが見える（投稿は止めない）
 - UI の文言そのものの切り替え（i18n）は対象外
+
+## レビューモード
+
+エージェントの進め方を 2 種類から選べる。
+
+| モード | 目的 | 進め方 |
+|---|---|---|
+| `copilot`（デフォルト） | レビュー時間の短縮 | 重点的にレビューが必要な箇所・指摘を中心に進める。定型的な変更は簡潔に触れるかまとめて既読にし、問題と修正案を直接示す |
+| `teacher` | PR の理解 | 変更内容を解説しながら丁寧に進める。あわせて見つかった品質上の指摘も理由とともに伝える |
+
+- 優先順位: 環境変数（`BACKCOURT_DUO_REVIEW_MODE`） > ユーザー設定（`reviewMode`） > `copilot`
+- 実行中は UI（チャットヘッダーの ⚡ / 🎓 のセレクト）で切り替えられる。`PUT /api/review-mode { mode }` で store の `reviewMode` をすぐ書き換え（`ReviewStore.setReviewMode`）、ユーザー設定にも保存する（上記「設定ファイル」）。エージェントが動いていなくても切り替えられる。プロンプトへの反映は specs/sessions/agent-session.md#レビューモード
 
 ## 起動シーケンス
 

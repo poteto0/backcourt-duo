@@ -56,6 +56,8 @@ Settings (~/.backcourt-duo/config.json)
   agent.effort         default reasoning effort, e.g. "high" (--effort / BACKCOURT_DUO_EFFORT win)
   language             "ja" (both) or { "conversation": "ja", "review": "en" };
                        <repo>/.backcourt-duo.json can pin language.review per repository
+  reviewMode           review mode: copilot (default) | teacher
+                       (BACKCOURT_DUO_REVIEW_MODE; switchable from the chat header)
 `;
 
 const OPTIONS = {

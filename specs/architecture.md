@@ -33,7 +33,8 @@ interface ReviewState {
   github: { auth: GitHubAuthSummary };
   lastSubmission: { url: string; at: string; count: number } | null;
   recommendation: { event: 'COMMENT'|'APPROVE'|'REQUEST_CHANGES'; body: string } | null; // エージェントの推奨案
-  language: { conversation: LanguageSetting | null; review: LanguageSetting | null }; // 起動時に解決した言語（実行中は変わらない）
+  language: { conversation: LanguageSetting | null; review: LanguageSetting | null }; // 起動時に解決した言語（UI から切り替え可能）
+  reviewMode: 'copilot' | 'teacher';   // レビューモード（UI から切り替え可能）
 }
 ```
 
@@ -133,6 +134,7 @@ specs/sessions/agent-opencode.md#mcp-エンドポイントmcp）。
 | PUT | `/api/agent/model` | エージェントのモデルを切り替える（`{ model }`。specs/sessions/agent-session.md#モデルの切り替え） |
 | PUT | `/api/agent/effort` | エージェントの effort（思考の深さ）を切り替える（`{ effort }`、`null` でモデルの既定に戻す。specs/sessions/agent-session.md#effort-の切り替え） |
 | PUT | `/api/language` | チャットと review の言語を切り替える（`{ conversation?, review? }`、それぞれタグか `null`、省いた側はそのまま。specs/commands/start.md#言語） |
+| PUT | `/api/review-mode` | レビューモードを切り替える（`{ mode: 'copilot' \| 'teacher' }`。specs/commands/start.md#レビューモード） |
 | POST | `/api/agent/restart` | エージェントセッションを作り直す（認証を変えたあとなど） |
 | PUT | `/api/presence` | 人間のカーソル |
 | PUT | `/api/follow` | `{ followAgent }` |

@@ -26,6 +26,7 @@ import type {
   ReviewState,
   ReviewStateSnapshot,
   ReviewNote,
+  ReviewMode,
   ReviewTarget,
   Side,
   Submission,
@@ -33,10 +34,11 @@ import type {
 } from '../shared/types.js';
 import { commentRef, formatRef } from '../shared/types.js';
 import { describeLanguage, languageSetting, languageSettings, looksLikeOtherLanguage, type LanguageSettings } from '../shared/language.js';
-import { languageInstructions } from './agent/prompts.js';
+import { languageInstructions, reviewModeInstructions } from './agent/prompts.js';
 import { truncate } from '../shared/text.js';
 
 const LANGUAGE_NOTE = 'language settings changed';
+const REVIEW_MODE_NOTE = 'review mode changed';
 
 type LanguageTags = { conversation: string | null; review: string | null };
 
@@ -58,6 +60,8 @@ interface Persisted {
   recommendation?: ReviewRecommendation | null;
   /** Language tags the agent conversation was last instructed with. */
   language?: LanguageTags;
+  /** Review mode the agent conversation was last instructed with. */
+  reviewMode?: ReviewMode;
 }
 
 export class StoreError extends Error {}
@@ -100,6 +104,8 @@ export class ReviewStore extends EventEmitter<{ state: [string]; chat: [string] 
     private readonly statePath: string | null,
     /** Resolved at startup; the UI can change it (specs/commands/start.md#言語). */
     public language: LanguageSettings = { conversation: null, review: null },
+    /** Resolved at startup; the UI can change it (specs/commands/start.md#レビューモード). */
+    public reviewMode: ReviewMode = 'copilot',
   ) {
     super();
     for (const f of diff) this.diffByPath.set(f.path, f);
@@ -152,6 +158,7 @@ export class ReviewStore extends EventEmitter<{ state: [string]; chat: [string] 
       lastSubmission: this.lastSubmission,
       recommendation: this.recommendation,
       language: this.language,
+      reviewMode: this.reviewMode,
       warnings: this.warnings,
     };
   }
@@ -208,6 +215,9 @@ export class ReviewStore extends EventEmitter<{ state: [string]; chat: [string] 
     if (this.agentSessionId && (was.conversation !== tags.conversation || was.review !== tags.review)) {
       this.logActivity(`${LANGUAGE_NOTE} since this conversation started (${describeLanguage(this.language)}); follow the Language section of your instructions from now on`);
     }
+    if (this.agentSessionId && data.reviewMode && data.reviewMode !== this.reviewMode) {
+      this.logActivity(`${REVIEW_MODE_NOTE} since this conversation started (${this.reviewMode}); follow the Review Mode section of your instructions from now on`);
+    }
     if (!this.agentSessionId && this.chat.length) {
       this.chat.push(this.makeMessage('system', 'The branch changed since the last session; the agent starts a fresh conversation (pending comments were kept where lines still match).'));
     }
@@ -242,6 +252,7 @@ export class ReviewStore extends EventEmitter<{ state: [string]; chat: [string] 
       lastSubmission: this.lastSubmission,
       recommendation: this.recommendation,
       language: this.languageTags(),
+      reviewMode: this.reviewMode,
     };
     await writeFileAtomic(this.statePath, JSON.stringify(data));
   }
@@ -264,6 +275,20 @@ export class ReviewStore extends EventEmitter<{ state: [string]; chat: [string] 
 
   private languageTags(): LanguageTags {
     return { conversation: this.language.conversation?.tag ?? null, review: this.language.review?.tag ?? null };
+  }
+
+  /**
+   * Switch the review mode from the UI.
+   * The running agent's system prompt keeps the old Review Mode section until a restart, so the new one reaches it
+   * via the activity log — one note, replacing any earlier one not yet delivered.
+   */
+  setReviewMode(mode: ReviewMode): void {
+    if (mode === this.reviewMode) return;
+    this.reviewMode = mode;
+    this.activity = this.activity.filter((l) => !l.startsWith(REVIEW_MODE_NOTE));
+    this.logActivity(`${REVIEW_MODE_NOTE} (${mode}); follow this instead of the Review Mode section of your instructions:\n${reviewModeInstructions(mode)}`);
+    this.system(`🧭 Review mode switched: ${mode}.`);
+    this.changed();
   }
 
   async flush(): Promise<void> {

@@ -1,5 +1,5 @@
 import type { ReviewStore } from '../store.js';
-import { commentRef, formatRef, type AgentBackend, type ChatMessage, type ReviewNote } from '../../shared/types.js';
+import { commentRef, formatRef, type AgentBackend, type ChatMessage, type ReviewMode, type ReviewNote } from '../../shared/types.js';
 import type { LanguageSetting, LanguageSettings } from '../../shared/language.js';
 import { clip, truncate } from '../../shared/text.js';
 
@@ -28,8 +28,30 @@ export function languageInstructions({ conversation, review }: LanguageSettings)
   return `## Language\n${lines.join('\n')}`;
 }
 
-export function reviewSystemPrompt(language: LanguageSettings, backend: AgentBackend = 'claude'): string {
-  return `${REVIEW_SYSTEM_PROMPT}\n\n${toolSection(backend)}\n\n${languageInstructions(language)}`;
+/** The review mode section of the system prompt (specs/sessions/agent-session.md#レビューモード). */
+export function reviewModeInstructions(mode: ReviewMode): string {
+  if (mode === 'teacher') {
+    return [
+      '## Review Mode: teacher',
+      'The human’s primary goal is to **understand the PR thoroughly**, while still catching bugs and quality issues.',
+      '- **Preparing**: Give a clear, structured overview of the overall design, intent, and how the changed pieces fit together before starting the walkthrough.',
+      '- **Walkthrough**: Walk through the changes step by step in a logical order for understanding. For each file or region, clearly explain *what* changed, *why* it was written that way, and how it connects to the rest of the codebase.',
+      '- **Findings**: Never skip quality issues — whenever you spot bugs, edge cases, design flaws, or improvement opportunities while explaining, point them out clearly and explain *why* they matter.',
+      '- **Pacing**: Check the human’s understanding and invite questions before moving on. Do not rush through boilerplate or unfamiliar patterns without briefly clarifying their role.',
+    ].join('\n');
+  }
+  return [
+    '## Review Mode: copilot',
+    'The human’s primary goal is to **review efficiently and shorten review time**, focusing on what actually needs attention.',
+    '- **Preparing**: Keep the overview brief and signal-dense — highlight the riskiest changes, key assumptions, and where review effort should be concentrated. Prioritize high-risk / high-impact files first in the plan.',
+    '- **Walkthrough**: Lead with potential bugs, edge cases, security/correctness risks, and non-obvious side effects. Keep explanations of straightforward or mechanical changes to a single line (or group/skip low-risk boilerplate and mark it reviewed once confirmed) so the human does not spend time reading what is already obvious from the diff.',
+    '- **Findings**: Be direct and actionable — state the issue, its impact, and a concrete fix (`propose_change` or `add_pending_comment`) so the human can decide quickly.',
+    '- **Pacing**: Keep turns crisp and focused on decisions. Once open points on a file are settled, move promptly to the next high-priority area.',
+  ].join('\n');
+}
+
+export function reviewSystemPrompt(language: LanguageSettings, backend: AgentBackend = 'claude', reviewMode: ReviewMode = 'copilot'): string {
+  return `${REVIEW_SYSTEM_PROMPT}\n\n${toolSection(backend)}\n\n${reviewModeInstructions(reviewMode)}\n\n${languageInstructions(language)}`;
 }
 
 /**

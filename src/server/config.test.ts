@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chmod, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadConfig, resolveAccountDisplay, resolveBackend, resolveEffort, resolveModel, saveUserConfig } from './config.js';
+import { loadConfig, resolveAccountDisplay, resolveBackend, resolveEffort, resolveModel, resolveReviewMode, saveUserConfig } from './config.js';
 import { displayAccount, resolveAgentAuth } from './auth/agent.js';
 
 const EMAIL = 'alice@example.com';
@@ -149,4 +149,21 @@ test('saveUserConfig: leaves a broken file alone', async () => {
   await writeFile(path, '{ nope');
   await assert.rejects(saveUserConfig({ agent: { models: { claude: 'opus' } } }, path), /not saving/);
   assert.equal(await readFile(path, 'utf8'), '{ nope');
+});
+
+test('resolveReviewMode: BACKCOURT_DUO_REVIEW_MODE > config reviewMode > copilot; a bad env value warns', () => {
+  assert.equal(resolveReviewMode({}, { value: {}, warnings: [] }).value, 'copilot');
+  assert.equal(resolveReviewMode({}, { value: { reviewMode: 'teacher' }, warnings: [] }).value, 'teacher');
+  assert.equal(resolveReviewMode({ BACKCOURT_DUO_REVIEW_MODE: 'copilot' }, { value: { reviewMode: 'teacher' }, warnings: [] }).value, 'copilot');
+  const bad = resolveReviewMode({ BACKCOURT_DUO_REVIEW_MODE: 'tutor' }, { value: { reviewMode: 'teacher' }, warnings: [] });
+  assert.equal(bad.value, 'teacher');
+  assert.match(bad.warnings[0] ?? '', /BACKCOURT_DUO_REVIEW_MODE/);
+});
+
+test('saveUserConfig: persists reviewMode', async () => {
+  const path = join(await mkdtemp(join(tmpdir(), 'bcd-config-')), 'config.json');
+  await saveUserConfig({ reviewMode: 'teacher' }, path);
+  assert.equal(loadConfig(path).value.reviewMode, 'teacher');
+  await saveUserConfig({ reviewMode: 'copilot' }, path);
+  assert.equal(loadConfig(path).value.reviewMode, 'copilot');
 });

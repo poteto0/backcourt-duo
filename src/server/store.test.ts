@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parseUnifiedDiff } from './diff.js';
 import { ReviewStore } from './store.js';
 
@@ -39,4 +42,31 @@ test('setAgentSessionId defaults to the Claude backend (state written before #48
   store.setAgentSessionId('legacy-id');
   assert.equal(store.resumeIdFor('claude'), 'legacy-id');
   assert.equal(store.resumeIdFor('opencode'), null);
+});
+
+test('setReviewMode updates snapshot, logs one activity note, and notifies on resume if changed (#58)', async () => {
+  const statePath = join(await mkdtemp(join(tmpdir(), 'bcd-store-')), 'state.json');
+  const store = new ReviewStore(target, parseUnifiedDiff(DIFF), statePath);
+  assert.equal(store.snapshot().reviewMode, 'copilot');
+
+  store.setReviewMode('teacher');
+  assert.equal(store.snapshot().reviewMode, 'teacher');
+  assert.match(store.chat.at(-1)?.text ?? '', /Review mode switched: teacher/);
+  // Switching twice before the next turn keeps only the latest note.
+  store.setReviewMode('copilot');
+  store.setReviewMode('teacher');
+  const activity = store.drainActivity();
+  assert.equal(activity.length, 1);
+  assert.match(activity[0] ?? '', /review mode changed \(teacher\).*## Review Mode: teacher/s);
+
+  store.setAgentSessionId('11111111-1111-1111-1111-111111111111', 'claude');
+  await store.save();
+
+  // Resuming with a different configured mode notifies the agent once on the next turn.
+  const resumed = new ReviewStore(target, parseUnifiedDiff(DIFF), statePath, { conversation: null, review: null }, 'copilot');
+  assert.equal(await resumed.load(), true);
+  assert.equal(resumed.reviewMode, 'copilot');
+  const resumeActivity = resumed.drainActivity();
+  assert.equal(resumeActivity.length, 1);
+  assert.match(resumeActivity[0] ?? '', /review mode changed since this conversation started \(copilot\)/);
 });
